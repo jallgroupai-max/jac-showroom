@@ -26,7 +26,13 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   }
 
   const formData = await request.formData().catch(() => null);
-  const file = formData?.get("file");
+  if (!formData) {
+    return NextResponse.json(
+      { error: "No se pudo leer el archivo (¿subida interrumpida o demasiado grande?). Intenta de nuevo." },
+      { status: 400 },
+    );
+  }
+  const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
     return NextResponse.json({ error: "Selecciona una imagen (JPG, PNG o WebP)" }, { status: 400 });
   }

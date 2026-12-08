@@ -72,5 +72,9 @@ export const config = {
   // anularía el streaming a bucket de §2.5. Excluirla lo deja pasar directo,
   // sin límite de tamaño. La ruta NO queda desprotegida: su handler llama a
   // requireAdminUser() como primera línea y aplica su propio rate limit.
-  matcher: ["/admin/:path*", "/api/admin/((?!uploads).*)"],
+  // La panorámica de interior (/vehicles/[id]/interior-panorama) también
+  // queda fuera por lo mismo: una equirectangular PNG pasa fácil de 10MB y
+  // llegaba truncada (formData() fallaba). Su handler también arranca con
+  // requireAdminUser().
+  matcher: ["/admin/:path*", "/api/admin/((?!uploads|vehicles/[^/]+/interior-panorama).*)"],
 };
