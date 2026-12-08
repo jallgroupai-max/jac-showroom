@@ -10,8 +10,12 @@ const DESKTOP_MAX_WIDTH = 8192;
 /** `width` = ancho original (ya validado 2:1). */
 export async function deriveInteriorPanorama(buffer: Buffer, width: number) {
   const desktopWidth = Math.min(width, DESKTOP_MAX_WIDTH);
-  const desktop = await sharp(buffer).resize({ width: desktopWidth }).webp({ quality: 80 }).toBuffer();
+  // Las panorámicas recortadas (ventanas transparentes) se aplanan sobre blanco:
+  // el visor 360° ignora el alfa y pinta el RGB oculto, que el encoder WebP
+  // rellena con bloques blancos → "cuadritos" en los bordes de las ventanas.
+  const desktop = await sharp(buffer).flatten({ background: "#fff" }).resize({ width: desktopWidth }).webp({ quality: 80 }).toBuffer();
   const mobile = await sharp(buffer)
+    .flatten({ background: "#fff" })
     .resize({ width: Math.min(width, MOBILE_MAX_WIDTH) })
     .webp({ quality: 78 })
     .toBuffer();
