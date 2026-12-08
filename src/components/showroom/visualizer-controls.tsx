@@ -162,7 +162,7 @@ export function VisualizerControls({
   // activa aumenta su escala.
 
   return (
-    <div className="flex w-full flex-col gap-4 p-4 lg:flex-row lg:items-center lg:gap-4 lg:rounded-[50px] lg:bg-white lg:py-2 lg:px-6 lg:shadow-lg">
+    <div className="flex w-full flex-col gap-3 p-4 max-lg:pb-2 max-lg:pt-2 lg:flex-row lg:items-center lg:gap-4 lg:rounded-[50px] lg:bg-white lg:py-2 lg:px-6 lg:shadow-lg">
       <button
         type="button"
         onClick={onChangeVehicle}
@@ -188,7 +188,13 @@ export function VisualizerControls({
               onClick={() => onViewModeChange(mode)}
               className={cn(
                 "flex-1 rounded-full px-4 py-2 text-center text-sm font-semibold capitalize transition-colors lg:flex-none",
-                viewMode === mode ? "bg-[#111318] text-white" : "text-[#6B7280]",
+                viewMode === mode
+                  // Mobile: píldora activa BLANCA con texto negro; el
+                  // ring + sombra sutiles la separan del riel gris
+                  // (#F4F6F9) donde el blanco solo no alcanza. Desktop
+                  // conserva el negro/blanco de siempre.
+                  ? "bg-white text-[#111318] shadow-sm ring-1 ring-black/10 lg:bg-[#111318] lg:text-white lg:shadow-none lg:ring-0"
+                  : "text-[#6B7280]",
                 modeDisabled && "cursor-not-allowed opacity-40"
               )}
             >
@@ -211,13 +217,18 @@ export function VisualizerControls({
         aria-disabled={disabled}
       >
         <div ref={colorEmblaRef} className="cursor-grab overflow-hidden active:cursor-grabbing">
-          <div className="flex items-center py-6">
+          <div className="flex items-center pt-4 sm:pt-5">
             {loopVariants.map((variant, i) => {
               const isCentered = i === centeredVariantIndex;
               return (
                 <div
                   key={`${variant.id}-${i}`}
-                  className="flex min-w-0 shrink-0 grow-0 basis-[42vw] items-center justify-center sm:basis-[230px]"
+                  // z-index en el SLIDE, no en la imagen: con loop, Embla pone
+                  // transform a cada slide y eso atrapa el z de sus hijos.
+                  className={cn(
+                    "relative flex min-w-0 shrink-0 grow-0 basis-[36vw] items-center justify-center sm:basis-[200px]",
+                    isCentered ? "z-10" : "z-0"
+                  )}
                 >
                   <motion.img
                     src={variant.thumbnailUrl}
@@ -225,11 +236,11 @@ export function VisualizerControls({
                     title={variant.colorName}
                     draggable={false}
                     onClick={() => colorEmblaApi?.scrollTo(i)}
-                    animate={{ scale: isCentered ? 1.45 : 0.6 }}
+                    animate={{ scale: isCentered ? 1.3 : 0.65 }}
                     transition={{ duration: 0.35, ease: "easeOut" }}
                     // max-w-none: el zoom del centro puede desbordar su slide
                     // (los vecinos se solapan visualmente, fiel al mockup).
-                    className="h-24 w-auto max-w-none object-contain sm:h-28"
+                    className="h-28 w-auto max-w-none object-contain sm:h-32"
                   />
                 </div>
               );
