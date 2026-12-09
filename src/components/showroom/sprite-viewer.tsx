@@ -366,17 +366,17 @@ export function SpriteViewer({
                   alt=""
                   aria-hidden
                   draggable={false}
-                  initial={{ clipPath: "inset(0 100% 0 0)", opacity: 0 }}
+                  initial={{ "--wipe-x": "100%", opacity: 0 }}
                   animate={
                     wipe.phase === "preload"
-                      ? { clipPath: "inset(0 100% 0 0)", opacity: 0 }
-                      : { clipPath: "inset(0 0% 0 0)", opacity: 1 }
+                      ? { "--wipe-x": "100%", opacity: 0 }
+                      : { "--wipe-x": "0%", opacity: 1 }
                   }
                   transition={{ duration: 0.85, ease: "easeInOut" }}
                   onAnimationComplete={() => {
                     if (wipe.phase === "sweep") setWipe((w) => (w ? { ...w, phase: "fade" } : w));
                   }}
-                  className="sprite-edge-fade pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[70%] max-w-[100%] object-contain drop-shadow-2xl lg:h-full lg:max-w-[82%]"
+                  className="sprite-wipe pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[70%] max-w-[100%] object-contain drop-shadow-2xl lg:h-full lg:max-w-[82%]"
                 />
               </>
             ) : (
