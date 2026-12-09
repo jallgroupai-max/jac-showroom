@@ -204,7 +204,11 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
     // volvía a disparar) y `desktopPanelBottom` quedaba congelado en el
     // último valor — el panel de exterior se abría fuera de pantalla tras
     // un viaje ida y vuelta a Interior.
-  }, [phase, subPhase, effectiveViewMode]);
+    // `activePoiId` también: al volver del selector de vehículos la medición
+    // quedaba tomada con el catálogo abierto (AnimatePresence mode="wait"
+    // monta la toolbar DESPUÉS y el efecto no re-corría) → panel fuera de
+    // pantalla. Re-medir al abrir cada destacado lo deja siempre al día.
+  }, [phase, subPhase, effectiveViewMode, activePoiId]);
 
   const spriteSets = effectiveViewMode === "exterior" ? variant.exteriorSprites : vehicle.interior.sprites;
   // Interior con panorámica única: el viewer monta el visor 360° (Photo
@@ -371,6 +375,7 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
             showControls={subPhase === "visualizer"}
             onFirstRotate={() => setHasRotated(true)}
             targetFrame={activePoi?.frame}
+            targetZoom={activePoi?.zoom}
             viewerPositions={vehicle.viewerPositions}
           />
 

@@ -69,6 +69,10 @@ export interface PointOfInterest {
    * rotar). Ángulos aproximados/placeholder: no hay todavía una convención
    * documentada de qué frame corresponde a qué ángulo real. */
   frame?: number;
+  /** Zoom exterior: tras llegar a `frame`, el visor acerca el vehículo hasta
+   * `scale` (1.2–4) con foco en (x, y) — normalizado 0–1 sobre el fotograma —
+   * y lo retira al volver a girar o cerrar el punto. Ausente = sin zoom. */
+  zoom?: { scale: number; x: number; y: number };
   /** Nombre de imagen grande (sin extensión) en /assets/poi para el panel de
    * detalle que aparece junto al vehículo. Sin esto, el panel muestra solo
    * título y descripción. */

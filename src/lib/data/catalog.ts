@@ -117,6 +117,11 @@ function toVehicleDTO(v: VehicleRow): VehicleDTO {
     description: p.description,
     order: p.order,
     frame: p.frame ?? undefined,
+    // Los tres van juntos o ninguno (CHECK en BD).
+    zoom:
+      p.zoomScale !== null && p.zoomX !== null && p.zoomY !== null
+        ? { scale: p.zoomScale, x: p.zoomX, y: p.zoomY }
+        : undefined,
     image: p.imageUrl ?? undefined,
     imageMobile: p.imageMobileUrl ?? undefined,
     iconSize: p.iconSize,

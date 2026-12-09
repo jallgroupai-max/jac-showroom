@@ -64,6 +64,11 @@ interface SpriteViewerProps {
    * (showroom-app.tsx) — muestra el vehículo desde el ángulo relevante.
    * Cualquier gesto manual de rotación lo cancela. */
   targetFrame?: number;
+  /** Zoom del punto de interés activo (exterior): al TERMINAR de girar a
+   * `targetFrame`, la capa del vehículo (no el fondo ni los controles) se
+   * acerca hacia el foco; vuelve a escala 1 al girar de nuevo, al cambiar de
+   * punto o al cerrarlo. */
+  targetZoom?: PointOfInterest["zoom"];
   /** Encuadre guardado del 360° exterior por preset de pantalla (panel).
    * Mobile/tablet vertical: el preset que elige useViewerPreset. Escritorio:
    * el de ancho más cercano, resuelto por media queries. Sin fila para el
@@ -72,6 +77,34 @@ interface SpriteViewerProps {
 }
 
 const ROTATE_STEP = 3; // frames por clic (~30°) en los botones manuales
+
+type FrameBox = { w: number; h: number; aspect: number };
+
+/**
+ * Transform (scale + traslación en % de la caja) que acerca `zoom.scale` veces
+ * manteniendo FIJO en pantalla el foco del destacado. Equivale a
+ * `transform-origin` en el foco, pero con origen centrado para que framer
+ * pueda animar de un foco a otro sin saltos.
+ *
+ * El foco viene normalizado sobre el FOTOGRAMA, pero la caja del sprite puede
+ * ser más grande que la imagen (object-contain deja bandas arriba/abajo o a
+ * los lados según el viewport) — por eso se corrige con la proporción real.
+ */
+function zoomTransform(zoom: NonNullable<PointOfInterest["zoom"]>, box: FrameBox | null) {
+  let fx = zoom.x;
+  let fy = zoom.y;
+  if (box && box.aspect > 0 && box.w > 0 && box.h > 0) {
+    if (box.w / box.h > box.aspect) {
+      const contentW = box.h * box.aspect;
+      fx = ((box.w - contentW) / 2 + zoom.x * contentW) / box.w;
+    } else {
+      const contentH = box.w / box.aspect;
+      fy = ((box.h - contentH) / 2 + zoom.y * contentH) / box.h;
+    }
+  }
+  const k = (1 - zoom.scale) * 100;
+  return { scale: zoom.scale, x: `${(fx - 0.5) * k}%`, y: `${(fy - 0.5) * k}%` };
+}
 
 /**
  * Núcleo del visualizador 360°: compone la Escena (fondo, capa separada) +
@@ -101,6 +134,7 @@ export function SpriteViewer({
   showControls = true,
   onFirstRotate,
   targetFrame,
+  targetZoom,
   viewerPositions,
 }: SpriteViewerProps) {
   // Barrido de cambio de color en TRES fases: "preload" (esperar el frame
@@ -119,6 +153,7 @@ export function SpriteViewer({
     offset,
     isDragging,
     isZoomed,
+    isAutoRotating,
     containerRef,
     rotateBy,
     goToFrame,
@@ -129,9 +164,53 @@ export function SpriteViewer({
   } = useVehicleViewer(1, wipe !== null);
   const { bestQuality } = useSpriteQuality(cacheKey, spriteSets);
 
+  // `targetZoom` en las deps: pasar de un punto SIN zoom a otro CON zoom en el
+  // mismo fotograma no cambia `targetFrame`, y sin re-disparar goToFrame no
+  // habría "llegada" que active el zoom (el giro de 0 pasos cuesta 1 tick).
   useEffect(() => {
     if (targetFrame != null) goToFrame(targetFrame);
-  }, [targetFrame, goToFrame]);
+  }, [targetFrame, targetZoom, goToFrame]);
+
+  // Zoom del destacado. `zoomedAt` = frame en el que se activó: el zoom vale
+  // SOLO mientras el vehículo siga en él, así cualquier giro (drag, botones,
+  // flechas, otro destacado) lo retira sin cablear cada gesto. Se activa al
+  // terminar el giro automático hacia `targetFrame` (nunca por pasar de largo
+  // por ese frame girando a mano).
+  const [zoomedAt, setZoomedAt] = useState<number | null>(null);
+  // Ajuste de estado durante el render (no en efectos): ver
+  // react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  const [wasAutoRotating, setWasAutoRotating] = useState(false);
+  if (isAutoRotating !== wasAutoRotating) {
+    setWasAutoRotating(isAutoRotating);
+    if (!isAutoRotating && targetZoom && targetFrame != null && frame === targetFrame) {
+      setZoomedAt(frame);
+    }
+  }
+  // Sin esto, al volver a ESE frame girando a mano el zoom reaparecería.
+  if (zoomedAt != null && (frame !== zoomedAt || !targetZoom || wipe)) setZoomedAt(null);
+  const zoomActive = targetZoom != null && zoomedAt === frame && wipe === null;
+
+  // Caja (y proporción real) del fotograma, para ubicar el foco — ver zoomTransform.
+  const spriteRef = useRef<HTMLDivElement>(null);
+  const [frameBox, setFrameBox] = useState<FrameBox | null>(null);
+  useEffect(() => {
+    const el = spriteRef.current;
+    if (!el || !targetZoom) return;
+    const measure = () => {
+      const img = el.querySelector("img");
+      const aspect = img && img.naturalWidth > 0 ? img.naturalWidth / img.naturalHeight : 0;
+      const next = { w: el.clientWidth, h: el.clientHeight, aspect };
+      setFrameBox((prev) =>
+        prev && prev.w === next.w && prev.h === next.h && prev.aspect === next.aspect ? prev : next,
+      );
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // `zoomedAt`: re-mide al llegar (los frames ya cargaron y la proporción es fiable).
+  }, [targetZoom, wipe, zoomedAt, panoramaUrl]);
+  const zoomStyle = targetZoom && zoomActive ? zoomTransform(targetZoom, frameBox) : { scale: 1, x: "0%", y: "0%" };
 
   // Vehículo sin modelo 360° ({modelo}/{color}/{quality} inexistente):
   // sin sets no hay nada que rotar — silueta compartida + aviso.
@@ -386,7 +465,17 @@ export function SpriteViewer({
               // re-decodificar la imagen en cada frame, y ese lag hacía que
               // el 360 se sintiera pegado y luego saltara varios frames de
               // golpe al ponerse al día.
-              <div className={cn("pointer-events-none relative drop-shadow-2xl", layer.sprite.className)}>
+              // El zoom del destacado va en ESTE div (la capa del vehículo: ni
+              // fondo ni controles) y compone con lo demás por anidación: el
+              // encuadre/boost mobile lo aplica el div padre (`layer.inner`) y
+              // la máscara `sprite-edge-fade` escala junto con el sprite.
+              <motion.div
+                ref={spriteRef}
+                initial={false}
+                animate={zoomStyle}
+                transition={{ duration: 0.6, ease: "easeInOut" }}
+                className={cn("pointer-events-none relative drop-shadow-2xl", layer.sprite.className)}
+              >
                 {Array.from({ length: FRAME_COUNT }, (_, i) => i + 1).map((n) => (
                   // eslint-disable-next-line @next/next/no-img-element -- secuencia de frames servida directo, no encaja con next/image
                   <img
@@ -407,7 +496,7 @@ export function SpriteViewer({
                     )}
                   />
                 ))}
-              </div>
+              </motion.div>
             )
           ) : (
             <div className="h-16 w-16 animate-pulse rounded-full bg-white/40" aria-hidden />

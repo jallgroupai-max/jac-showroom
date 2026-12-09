@@ -289,6 +289,10 @@ async function run(user: AdminUser, zipPath: string, written: string[], markComm
               iconSize: p.iconSize,
               blink: p.blink,
               frame: p.frame,
+              // El zoom es solo de exterior (igual que en el servicio de POI).
+              zoomScale: p.mode === "EXTERIOR" ? p.zoomScale : null,
+              zoomX: p.mode === "EXTERIOR" ? p.zoomX : null,
+              zoomY: p.mode === "EXTERIOR" ? p.zoomY : null,
               textureX: p.textureX,
               textureY: p.textureY,
               imageUrl: poiImages[i].image,

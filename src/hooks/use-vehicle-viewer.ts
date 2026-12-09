@@ -30,6 +30,8 @@ interface UseVehicleViewerResult {
   offset: Point;
   isDragging: boolean;
   isZoomed: boolean;
+  /** true mientras gira solo hacia un frame objetivo (goToFrame). */
+  isAutoRotating: boolean;
   containerRef: React.RefObject<HTMLDivElement | null>;
   rotateBy: (deltaFrames: number) => void;
   /** Gira automáticamente hasta el frame indicado, por el camino más corto —
@@ -242,6 +244,7 @@ export function useVehicleViewer(initialFrame = 1, rotationLocked = false): UseV
     offset,
     isDragging,
     isZoomed: scale > MIN_SCALE,
+    isAutoRotating: autoTarget != null,
     containerRef,
     rotateBy,
     goToFrame,

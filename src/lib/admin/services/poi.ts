@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { writeAudit } from "@/lib/admin/audit";
 import { saveUpload, deleteUpload } from "@/lib/storage";
 import { decodeJsonFile } from "@/lib/admin/json-file";
+import { POI_ZOOM_LIMITS } from "@/lib/poi-zoom";
 import type { ActionResult } from "@/lib/admin/api-types";
 import type { AdminUser } from "@prisma/client";
 
@@ -34,6 +35,44 @@ const interiorSchema = z.object({
   blink: z.enum(["SOFT", "FAST", "NONE"]),
   iconSize: iconSizeSchema,
 });
+
+const zoomSchema = z.object({
+  zoomScale: z.coerce
+    .number("El nivel de zoom no es un número")
+    .min(POI_ZOOM_LIMITS.min, `El zoom mínimo es ${POI_ZOOM_LIMITS.min}×`)
+    .max(POI_ZOOM_LIMITS.max, `El zoom máximo es ${POI_ZOOM_LIMITS.max}×`),
+  zoomX: z.coerce.number("El punto focal no es válido").min(0, "El punto focal está fuera del fotograma").max(1, "El punto focal está fuera del fotograma"),
+  zoomY: z.coerce.number("El punto focal no es válido").min(0, "El punto focal está fuera del fotograma").max(1, "El punto focal está fuera del fotograma"),
+});
+
+const NO_ZOOM = { zoomScale: null, zoomX: null, zoomY: null } as const;
+
+/** Zoom del destacado de exterior. Los tres campos vienen juntos o ninguno
+ * (null/""/ausente = sin zoom; así se deshabilita). Se valida ANTES de
+ * escribir: la BD también lo exige (CHECK) pero fallaría con un 23514 opaco.
+ * El `frame` ya es obligatorio en exteriorSchema, así que un zoom nunca queda
+ * sin fotograma. */
+function parseZoom(
+  input: Record<string, unknown>,
+):
+  | { ok: true; zoom: { zoomScale: number; zoomX: number; zoomY: number } | typeof NO_ZOOM }
+  | { ok: false; error: string } {
+  const raw = [input.zoomScale, input.zoomX, input.zoomY];
+  const present = raw.filter((v) => v !== null && v !== undefined && v !== "");
+  if (present.length === 0) return { ok: true, zoom: NO_ZOOM };
+  if (present.length !== raw.length) {
+    return { ok: false, error: "El zoom necesita nivel y punto focal." };
+  }
+  const parsed = zoomSchema.safeParse({
+    zoomScale: input.zoomScale,
+    zoomX: input.zoomX,
+    zoomY: input.zoomY,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Zoom inválido" };
+  }
+  return { ok: true, zoom: parsed.data };
+}
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -93,6 +132,9 @@ export async function saveExteriorPoi(
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
   }
   const data = parsed.data;
+  const zoomResult = parseZoom(input);
+  if (!zoomResult.ok) return { ok: false, error: zoomResult.error };
+  const zoom = zoomResult.zoom;
 
   const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
   if (!vehicle || vehicle.status === "ARCHIVED") return { ok: false, error: "El vehículo no existe." };
@@ -134,6 +176,7 @@ export async function saveExteriorPoi(
             description: data.description,
             frame: data.frame,
             iconSize: data.iconSize,
+            ...zoom,
             imageUrl,
             imageMobileUrl,
           },
@@ -147,6 +190,7 @@ export async function saveExteriorPoi(
             description: data.description,
             frame: data.frame,
             iconSize: data.iconSize,
+            ...zoom,
             imageUrl,
             imageMobileUrl,
             order: await tx.pointOfInterest.count({ where: { vehicleId, mode: "EXTERIOR" } }),
@@ -224,6 +268,8 @@ export async function saveInteriorPoi(
       blink: data.blink,
       iconSize: data.iconSize,
       imageUrl,
+      // El zoom es solo de exterior: un punto de interior nunca lo conserva.
+      ...NO_ZOOM,
     };
     const saved = existing
       ? await tx.pointOfInterest.update({ where: { id: existing.id }, data: payload })

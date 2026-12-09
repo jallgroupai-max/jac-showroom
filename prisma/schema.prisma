@@ -343,6 +343,13 @@ model PointOfInterest {
   iconSize Int @default(100)
   // EXTERIOR: fotograma (1–36) al que rota el vehículo al abrirlo.
   frame Int?
+  // EXTERIOR: zoom tras llegar a `frame`; se retira cuando el usuario vuelve a
+  // girar. zoomScale null = sin zoom (es el "habilitar"). Foco NORMALIZADO
+  // 0–1 sobre el fotograma (mismo criterio que textureX/Y). CHECK en la
+  // migración: los tres juntos o ninguno, escala 1–4 y foco 0–1.
+  zoomScale Float?
+  zoomX     Float?
+  zoomY     Float?
   // INTERIOR: posición sobre la panorámica, NORMALIZADA 0–1 (plan §1.5) —
   // sobrevive a re-subir la panorámica en otra resolución. El adapter la
   // convierte a píxeles de textura al servir.

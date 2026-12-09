@@ -107,12 +107,20 @@ const poiSchema = z.object({
   blink: z.enum(["SOFT", "FAST", "NONE"]),
   /** EXTERIOR: fotograma 1–36 al que gira el vehículo. */
   frame: z.number().int().min(1).max(FRAME_COUNT).nullable(),
+  /** EXTERIOR: zoom tras llegar al fotograma. Los tres juntos o ninguno (igual
+   * que el CHECK de la BD); ausentes en paquetes anteriores = sin zoom. */
+  zoomScale: z.number().gt(1).max(4).nullable().default(null),
+  zoomX: z.number().min(0).max(1).nullable().default(null),
+  zoomY: z.number().min(0).max(1).nullable().default(null),
   /** INTERIOR: posición normalizada 0–1 sobre la panorámica. */
   textureX: z.number().min(0).max(1).nullable(),
   textureY: z.number().min(0).max(1).nullable(),
   image: imagePath.nullable(),
   imageMobile: imagePath.nullable(),
-});
+}).refine(
+  (p) => (p.zoomScale === null) === (p.zoomX === null) && (p.zoomScale === null) === (p.zoomY === null),
+  { message: "El zoom de un punto necesita escala y foco (zoomScale, zoomX, zoomY) juntos o ninguno." },
+);
 
 export const manifestSchema = z
   .object({

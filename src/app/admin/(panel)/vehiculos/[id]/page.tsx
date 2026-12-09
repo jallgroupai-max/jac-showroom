@@ -148,6 +148,9 @@ async function Step4FeaturesLoader({ vehicle }: { vehicle: LoadedVehicle }) {
           imageMobileUrl: p.imageMobileUrl,
           frame: p.frame ?? 1,
           iconSize: p.iconSize,
+          zoomScale: p.zoomScale,
+          zoomX: p.zoomX,
+          zoomY: p.zoomY,
         }))}
       icons={icons.filter((i) => i.group === "EXTERIOR")}
       framePreviewBase={readyColor?.spriteBasePath ? `${readyColor.spriteBasePath}/low` : null}

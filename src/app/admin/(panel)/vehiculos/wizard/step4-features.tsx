@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Cropper, { type Area, type Point } from "react-easy-crop";
 import { saveExteriorPoi, deletePoi } from "@/lib/admin/api";
 import { getCroppedImageBlob } from "@/lib/admin/crop-image";
+import { POI_ZOOM_LIMITS } from "@/lib/poi-zoom";
 import { HotspotIconImage } from "./catalog-icon";
 
 // Paso 5 — Destacados del exterior (prototipo "Destacados" + artefacto Req 5),
@@ -30,6 +31,10 @@ export type ExteriorPoi = {
   imageMobileUrl: string | null;
   frame: number;
   iconSize: number;
+  /** null los tres = sin zoom. Foco normalizado 0–1 sobre el fotograma. */
+  zoomScale: number | null;
+  zoomX: number | null;
+  zoomY: number | null;
 };
 
 // Un solo recorte horizontal 16:9: el panel del showroom muestra la foto
@@ -128,6 +133,9 @@ function FeatureCard({
   const [saved, setSaved] = useState(false);
   const [frame, setFrame] = useState(poi?.frame ?? 1);
   const [iconSize, setIconSize] = useState(poi?.iconSize ?? 100);
+  const [zoomEnabled, setZoomEnabled] = useState(poi?.zoomScale != null);
+  const [zoomScale, setZoomScale] = useState(poi?.zoomScale ?? POI_ZOOM_LIMITS.default);
+  const [zoomPoint, setZoomPoint] = useState({ x: poi?.zoomX ?? 0.5, y: poi?.zoomY ?? 0.5 });
   const [iconId, setIconId] = useState(poi?.iconId ?? icons[0]?.id ?? "");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -149,6 +157,10 @@ function FeatureCard({
     formData.set("iconId", iconId);
     formData.set("frame", String(frame));
     formData.set("iconSize", String(iconSize));
+    // Sin zoom = los tres campos vacíos (el servidor los guarda en null).
+    formData.set("zoomScale", zoomEnabled ? String(zoomScale) : "");
+    formData.set("zoomX", zoomEnabled ? String(zoomPoint.x) : "");
+    formData.set("zoomY", zoomEnabled ? String(zoomPoint.y) : "");
     if (poi) formData.set("id", poi.id);
     if (imageBlob) {
       formData.set("imageDesktop", imageBlob, "desktop.webp");
@@ -328,13 +340,66 @@ function FeatureCard({
           />
           <span className="min-w-[52px] text-right text-[13px] font-bold">{frame} / 36</span>
         </div>
-        {framePreviewBase ? (
+        {framePreviewBase && !zoomEnabled ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={`${framePreviewBase}/${String(frame).padStart(4, "0")}.webp`}
             alt={`Fotograma ${frame}`}
             className="h-[120px] w-full rounded-[10px] border border-[var(--adm-line)] bg-white object-contain"
           />
+        ) : null}
+
+        {/* Zoom: tras llegar al fotograma, el showroom acerca el vehículo
+            hacia el punto focal y lo retira al volver a girar. */}
+        <div className="flex items-center gap-3 rounded-full border border-[var(--adm-line)] px-4 py-2">
+          <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#6b6b6b]">
+            Zoom
+          </span>
+          <label className="flex flex-1 cursor-pointer items-center gap-2 text-[13px] font-semibold">
+            <input
+              type="checkbox"
+              checked={zoomEnabled}
+              disabled={!framePreviewBase && !zoomEnabled}
+              onChange={(e) => setZoomEnabled(e.target.checked)}
+              className="h-4 w-4 accent-black"
+            />
+            Acercar al abrir el destacado
+          </label>
+        </div>
+        {!framePreviewBase && !zoomEnabled ? (
+          <p className="text-[12px] text-[var(--adm-muted)]">
+            Para configurar el zoom primero procesa la galería (paso 3): el punto focal se elige
+            sobre el fotograma {frame}.
+          </p>
+        ) : null}
+        {zoomEnabled ? (
+          <>
+            <div className="flex items-center gap-3 rounded-full border border-[var(--adm-line)] px-4 py-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#6b6b6b]">
+                Nivel
+              </span>
+              <input
+                type="range"
+                min={POI_ZOOM_LIMITS.min}
+                max={POI_ZOOM_LIMITS.max}
+                step={POI_ZOOM_LIMITS.step}
+                value={zoomScale}
+                onChange={(e) => setZoomScale(Number(e.target.value))}
+                className="h-1 flex-1 accent-black"
+              />
+              <span className="min-w-[42px] text-right text-[13px] font-bold">
+                {zoomScale.toFixed(1)}×
+              </span>
+            </div>
+            {framePreviewBase ? (
+              <ZoomFocusPicker
+                src={`${framePreviewBase}/${String(frame).padStart(4, "0")}.webp`}
+                frame={frame}
+                point={zoomPoint}
+                onChange={setZoomPoint}
+              />
+            ) : null}
+          </>
         ) : null}
 
         {/* Tamaño del ícono del marcador en el showroom (interior y exterior) */}
@@ -408,5 +473,77 @@ function FeatureCard({
         </div>
       </div>
     </form>
+  );
+}
+
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+// Elige el punto focal del zoom haciendo clic sobre el fotograma. El <img> va
+// a su tamaño natural (sin object-contain), así que su caja ES el fotograma y
+// el clic se normaliza 0–1 directo — el mismo criterio con que el showroom
+// ubica el foco. Con el botón enfocado, las flechas lo mueven de a 2%.
+function ZoomFocusPicker({
+  src,
+  frame,
+  point,
+  onChange,
+}: {
+  src: string;
+  frame: number;
+  point: { x: number; y: number };
+  onChange: (point: { x: number; y: number }) => void;
+}) {
+  function pick(e: React.MouseEvent<HTMLButtonElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    // Con teclado (Enter/Espacio) el clic llega sin coordenadas: se ignora.
+    if (e.clientX === 0 && e.clientY === 0) return;
+    onChange({
+      x: round4(clamp01((e.clientX - rect.left) / rect.width)),
+      y: round4(clamp01((e.clientY - rect.top) / rect.height)),
+    });
+  }
+
+  function nudge(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const step = 0.02;
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const d = delta[e.key];
+    if (!d) return;
+    e.preventDefault();
+    onChange({ x: round4(clamp01(point.x + d[0])), y: round4(clamp01(point.y + d[1])) });
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={pick}
+        onKeyDown={nudge}
+        aria-label="Elegir el punto focal del zoom sobre el fotograma"
+        className="relative mx-auto block w-fit max-w-full cursor-crosshair rounded-[10px] border border-[var(--adm-line)] bg-white p-0 focus-visible:outline-2 focus-visible:outline-black"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={`Fotograma ${frame}`}
+          draggable={false}
+          className="block h-auto max-h-[240px] w-auto max-w-full rounded-[10px]"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-black/80 shadow-[0_0_0_1.5px_#000]"
+          style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
+        />
+      </button>
+      <p className="text-center text-[12px] text-[var(--adm-muted)]">
+        Haz clic sobre el fotograma {frame} para fijar el punto focal.
+      </p>
+    </div>
   );
 }
