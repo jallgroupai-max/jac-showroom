@@ -162,7 +162,7 @@ export function VisualizerControls({
   // activa aumenta su escala.
 
   return (
-    <div className="flex w-full flex-col gap-3 p-4 max-lg:pb-2 max-lg:pt-2 lg:flex-row lg:items-center lg:gap-4 lg:rounded-[50px] lg:bg-white lg:py-2 lg:px-6 lg:shadow-lg">
+    <div className="flex w-full flex-col gap-3 p-4 max-lg:gap-2 max-lg:pb-2 max-lg:pt-2 lg:flex-row lg:items-center lg:gap-4 lg:rounded-[50px] lg:bg-white lg:py-2 lg:px-6 lg:shadow-lg">
       <button
         type="button"
         onClick={onChangeVehicle}
@@ -226,7 +226,7 @@ export function VisualizerControls({
                   // z-index en el SLIDE, no en la imagen: con loop, Embla pone
                   // transform a cada slide y eso atrapa el z de sus hijos.
                   className={cn(
-                    "relative flex min-w-0 shrink-0 grow-0 basis-[36vw] items-center justify-center sm:basis-[200px]",
+                    "relative flex min-w-0 shrink-0 grow-0 basis-[30vw] items-center justify-center sm:basis-[170px]",
                     isCentered ? "z-10" : "z-0"
                   )}
                 >
@@ -300,7 +300,9 @@ export function VisualizerControls({
 
       <div
         className={cn(
-          "order-1 flex flex-col items-center gap-2 lg:order-5 lg:flex-row",
+          // Mobile: etiqueta y muestras en UNA fila (ahorra ~24px de alto
+          // para el héroe); desktop sin cambios.
+          "order-1 flex flex-row items-center justify-center gap-3 lg:order-5 lg:gap-2",
           disabled && "pointer-events-none opacity-40"
         )}
         aria-disabled={disabled}

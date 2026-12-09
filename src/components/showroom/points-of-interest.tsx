@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { motion } from "framer-motion";
 import type { PointOfInterest, ViewMode } from "@/lib/types";
 import { iconAssetUrl } from "@/lib/mock-data";
@@ -48,7 +49,7 @@ export function PointsOfInterest({ points, mode, activeId, onActiveChange, hideI
   const ripple = isDesktop ? RIPPLE_DESKTOP : RIPPLE_MOBILE;
 
   return (
-    <div className="flex flex-row gap-3">
+    <div className="flex flex-row gap-1 lg:gap-3">
       {filtered.map((poi) => {
         // Tailwind no puede interpolar un valor de runtime en una clase
         // estática (h-13/h-10) — el tamaño configurable desde el panel
@@ -56,6 +57,15 @@ export function PointsOfInterest({ points, mode, activeId, onActiveChange, hideI
         const sizeRatio = (poi.iconSize ?? 100) / 100;
         const buttonSize = Math.round(52 * sizeRatio);
         const iconSize = Math.round(40 * sizeRatio);
+        // Mobile (<lg): SOLO el ícono, sin chip (el SVG ya trae su disco).
+        // Área táctil 40px (≥36) con ícono de 30px; desktop conserva 52/40 y
+        // el chip. Variables CSS porque iconSize es un dato por punto.
+        const sizeVars = {
+          "--poi-btn": `${buttonSize}px`,
+          "--poi-icon": `${iconSize}px`,
+          "--poi-btn-m": `${Math.round(40 * sizeRatio)}px`,
+          "--poi-icon-m": `${Math.round(30 * sizeRatio)}px`,
+        } as CSSProperties;
         return (
           <div key={poi.id} className="relative">
             {/* Efecto "gota de agua": un anillo que nace del tamaño del botón y
@@ -63,7 +73,7 @@ export function PointsOfInterest({ points, mode, activeId, onActiveChange, hideI
                 opacidad de pico DISTINTOS por dispositivo — ver RIPPLE_MOBILE
                 / RIPPLE_DESKTOP arriba. Van detrás del botón (antes en el DOM,
                 sin z-index) para no tapar el ícono. */}
-            <div className="pointer-events-none absolute inset-0 rounded-full" aria-hidden>
+            <div className="pointer-events-none absolute inset-[5px] rounded-full max-lg:hidden lg:inset-0" aria-hidden>
               <motion.span
                 className="absolute inset-0 rounded-full border-2"
                 style={{ borderColor: ripple.color }}
@@ -77,10 +87,10 @@ export function PointsOfInterest({ points, mode, activeId, onActiveChange, hideI
               aria-label={poi.title}
               title={poi.title}
               onClick={() => onActiveChange(activeId === poi.id ? null : poi.id)}
-              style={{ width: buttonSize, height: buttonSize }}
+              style={sizeVars}
               className={cn(
-                "flex items-center justify-center rounded-full bg-white/85 text-[#12141A] shadow-sm backdrop-blur transition-transform hover:scale-105",
-                activeId === poi.id && "ring-2 ring-[#111318]"
+                "flex h-(--poi-btn-m) w-(--poi-btn-m) items-center justify-center rounded-full transition-transform hover:scale-105 lg:h-(--poi-btn) lg:w-(--poi-btn) lg:bg-white/85 lg:text-[#12141A] lg:shadow-sm lg:backdrop-blur",
+                activeId === poi.id && "lg:ring-2 lg:ring-[#111318]"
               )}
             >
               {/* Ícono grande respecto al círculo (≈70%), fiel al Figma — solo
@@ -90,7 +100,11 @@ export function PointsOfInterest({ points, mode, activeId, onActiveChange, hideI
                 src={iconAssetUrl(poi.icon)}
                 alt=""
                 aria-hidden
-                style={{ width: iconSize, height: iconSize }}
+                className={cn(
+                  "h-(--poi-icon-m) w-(--poi-icon-m) rounded-full lg:h-(--poi-icon) lg:w-(--poi-icon)",
+                  // Estado activo en mobile (sin chip): anillo ceñido al ícono.
+                  activeId === poi.id && "max-lg:ring-2 max-lg:ring-[#111318]"
+                )}
               />
             </button>
             {!hideInlineDetail && active?.id === poi.id && (

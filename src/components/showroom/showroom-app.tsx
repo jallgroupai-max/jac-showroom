@@ -524,7 +524,7 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: "60%", opacity: 0 }}
               transition={{ duration: 0.45, ease: "easeInOut" }}
-              className="flex flex-col gap-3"
+              className="flex flex-col gap-2 lg:gap-3"
             >
               {/* Solo EXTERIOR usa la toolbar de botones — en interior cada
                   punto de interés vive como ícono flotante sobre la propia
@@ -572,7 +572,7 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
           centrado al 90% del ancho, sin barra blanca ni borde (se funde con
           el fondo de la página, fiel al Figma mobile). */}
       {subPhase === "visualizer" && !isFullscreen && (
-        <div className="relative flex shrink-0 justify-center p-3 lg:hidden">
+        <div className="relative flex shrink-0 justify-center p-3 pt-1 lg:hidden">
           <button
             type="button"
             onClick={() => setLeadFormOpen(true)}

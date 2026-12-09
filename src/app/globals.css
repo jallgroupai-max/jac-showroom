@@ -186,3 +186,18 @@
     opacity: 0;
   }
 }
+/* Difumina los 4 bordes del cuadro del sprite 360° (franja de 8% a los lados
+   y arriba, 12% abajo) para que la sombra del carro se funda con el escenario
+   en vez de cortarse en seco. Máscara (no filter): el carro queda nítido; el
+   cuerpo está a >=13% de los lados y a >=16% del borde inferior en los frames
+   medidos, así que no se toca. Va en el contenedor que escala (zoom/pan). */
+.sprite-edge-fade {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent),
+    linear-gradient(to bottom, transparent, #000 8%, #000 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent),
+    linear-gradient(to bottom, transparent, #000 8%, #000 88%, transparent);
+  mask-composite: intersect;
+}

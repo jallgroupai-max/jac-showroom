@@ -58,6 +58,15 @@ export function SceneBackground({ imageUrl, color }: SceneBackgroundProps) {
           />
         )}
       </AnimatePresence>
+      {/* Desenfoque MÍNIMO (2px) en la franja inferior (18% de la escena) con
+          máscara que lo desvanece hacia arriba: disuelve el corte recto del
+          borde de la imagen. Es backdrop-filter dentro de este contenedor (que
+          tiene máscara = backdrop root): solo ve la foto de fondo, nunca el
+          vehículo, que va en otra capa encima. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[18%] backdrop-blur-[2px] [-webkit-mask-image:linear-gradient(to_top,#000,transparent)] [mask-image:linear-gradient(to_top,#000,transparent)]"
+      />
     </div>
   );
 }

@@ -355,7 +355,7 @@ export function SpriteViewer({
                   onAnimationComplete={() => {
                     if (wipe.phase === "fade") setWipe(null);
                   }}
-                  className="pointer-events-none h-[70%] max-w-[100%] object-contain drop-shadow-2xl lg:h-full lg:max-w-[82%]"
+                  className="sprite-edge-fade pointer-events-none h-[70%] max-w-[100%] object-contain drop-shadow-2xl lg:h-full lg:max-w-[82%]"
                 />
                 {/* El color nuevo entra con barrido + fade 0 -> 1 sobre la
                     capa saliente: la zona ya barrida se va solidificando
@@ -376,7 +376,7 @@ export function SpriteViewer({
                   onAnimationComplete={() => {
                     if (wipe.phase === "sweep") setWipe((w) => (w ? { ...w, phase: "fade" } : w));
                   }}
-                  className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[70%] max-w-[100%] object-contain drop-shadow-2xl lg:h-full lg:max-w-[82%]"
+                  className="sprite-edge-fade pointer-events-none absolute inset-x-0 bottom-0 mx-auto h-[70%] max-w-[100%] object-contain drop-shadow-2xl lg:h-full lg:max-w-[82%]"
                 />
               </>
             ) : (

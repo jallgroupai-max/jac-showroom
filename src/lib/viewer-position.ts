@@ -40,6 +40,14 @@ export const VIEWER_LIMITS = {
 /** Encuadre mobile de siempre (bottom-[3%] + scale-[1.25]): lo que se ve sin fila. */
 export const DEFAULT_VIEWER_POSITION: ViewerPosition = { offsetX: 0, offsetY: 0.03, scale: 1.25 };
 
+/** Multiplicador de tamaño SOLO bajo `lg` (mobile/tablet), aplicado ENCIMA de la
+ * escala guardada/por defecto (nunca la pisa). Los frames 360° traen mucho
+ * margen transparente (el cuerpo ocupa ~44% del ancho en arena-pro, ~71% en
+ * elite), así que a 1.25 el carro se veía chico en pantallas angostas.
+ * Tope práctico: arena-pro aguanta hasta ~1.9 efectivo sin recortar el cuerpo;
+ * elite ya va justo (>1.5 efectivo recorta la punta del paragolpes). */
+export const MOBILE_SCALE_BOOST = 1.3;
+
 /** Encuadre de escritorio de siempre (lg:bottom-[10%], sin transform). */
 export const DEFAULT_DESKTOP_VIEWER_POSITION: ViewerPosition = { offsetX: 0, offsetY: 0.1, scale: 1 };
 
@@ -138,7 +146,7 @@ export function viewerLayerProps(mobile: ViewerPosition, desktop: ViewerPosition
   const floorVars: Record<string, string> = { "--vp-bottom": pct(mobile.offsetY) };
   const innerVars: Record<string, string> = {
     "--vp-x": pct(mobile.offsetX),
-    "--vp-scale": String(mobile.scale),
+    "--vp-scale": String(Number((mobile.scale * MOBILE_SCALE_BOOST).toFixed(4))),
   };
   for (const preset of DESKTOP_VIEWER_PRESETS) {
     const row = desktop[preset];
@@ -153,8 +161,11 @@ export function viewerLayerProps(mobile: ViewerPosition, desktop: ViewerPosition
       style: floorVars as CSSProperties,
     },
     // Tamaño del sprite dentro del div interno (70% del alto en mobile).
+    // sprite-edge-fade: difumina los 4 bordes del cuadro del sprite (ver
+    // globals.css) para que la sombra no termine en seco. Va en el div que
+    // escala, así acompaña zoom/pan.
     sprite: {
-      className: "h-[70%] max-w-[100%] lg:h-full lg:max-w-[82%]",
+      className: "sprite-edge-fade h-[70%] max-w-[100%] lg:h-full lg:max-w-[82%]",
     },
     inner: {
       className:
@@ -173,11 +184,17 @@ export function previewLayerProps(preset: ViewerPreset, position: ViewerPosition
       style: { "--vp-bottom": pct(position.offsetY) } as CSSProperties,
     },
     sprite: {
-      className: isDesktopPreset(preset) ? "h-full max-w-[82%]" : "h-[70%] max-w-[100%]",
+      className: `sprite-edge-fade ${isDesktopPreset(preset) ? "h-full max-w-[82%]" : "h-[70%] max-w-[100%]"}`,
     },
     inner: {
       className: "origin-bottom [transform:translateX(var(--vp-x))_scale(var(--vp-scale))]",
-      style: { "--vp-x": pct(position.offsetX), "--vp-scale": String(position.scale) } as CSSProperties,
+      style: {
+        "--vp-x": pct(position.offsetX),
+        // Mismo boost mobile que el showroom (WYSIWYG); escritorio sin boost.
+        "--vp-scale": String(
+          Number((position.scale * (isDesktopPreset(preset) ? 1 : MOBILE_SCALE_BOOST)).toFixed(4))
+        ),
+      } as CSSProperties,
     },
   };
 }
