@@ -216,6 +216,22 @@ export function VisualizerControls({
         )}
         aria-disabled={disabled}
       >
+        {variantsCount === 1 ? (
+          // Un solo color: sin carrusel (no hay nada que deslizar). El carro
+          // atenuado con el aviso encima, mismo alto que el slide centrado.
+          <div className="relative flex items-center justify-center pt-4 sm:pt-5">
+            {/* eslint-disable-next-line @next/next/no-img-element -- miniatura de sprite, mismo criterio que el carrusel */}
+            <img
+              src={vehicle.variants[0].thumbnailUrl}
+              alt={vehicle.variants[0].colorName}
+              draggable={false}
+              className="h-36 w-auto max-w-none object-contain opacity-35 sm:h-40"
+            />
+            <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 pt-4 text-center text-sm font-semibold text-[#12141A] sm:pt-5">
+              Sin variación de color
+            </p>
+          </div>
+        ) : (
         <div ref={colorEmblaRef} className="cursor-grab overflow-hidden active:cursor-grabbing">
           <div className="flex items-center pt-4 sm:pt-5">
             {loopVariants.map((variant, i) => {
@@ -247,6 +263,7 @@ export function VisualizerControls({
             })}
           </div>
         </div>
+        )}
       </div>
 
       <div
