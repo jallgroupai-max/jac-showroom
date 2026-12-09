@@ -139,6 +139,13 @@ model Vehicle {
   // coordenadas normalizadas 0–1 de los POIs a píxeles de textura (§1.5).
   interiorPanoramaWidth  Int?
   interiorPanoramaHeight Int?
+  // Vista inicial del visor interior. Punto NORMALIZADO 0–1 sobre la textura
+  // (mismo criterio que PointOfInterest.textureX/Y); el visor lo pasa a
+  // yaw/pitch. Null = centro. CHECK en la migración: ambos o ninguno, 0–1.
+  interiorStartX    Float?
+  interiorStartY    Float?
+  // Zoom inicial en la escala nativa de PSV (zoomLvl 0–100). Null = 75.
+  interiorStartZoom Int?
 
   featureIcons     VehicleFeatureIcon[]
   colors           VehicleColor[]
@@ -318,6 +325,12 @@ enum PoiBlink {
   NONE
 }
 
+// Estilo de la card de detalle del destacado.
+enum PoiCardLayout {
+  IMAGE_TOP // imagen arriba, texto abajo
+  IMAGE_SIDE // imagen a un lado (recorte vertical imageUrl), texto al lado
+}
+
 // Una sola tabla para destacado + punto de interés: en el showroom el punto
 // de exterior ABRE el destacado (poi-detail-panel), son la misma entidad vista
 // desde dos pasos del wizard (paso 4 edita contenido, paso 5 posiciona).
@@ -358,6 +371,8 @@ model PointOfInterest {
   // Configurable desde el panel; el marcador del visor lo lee (decisión:
   // "todo se debe incluir").
   blink PoiBlink @default(SOFT)
+  // Estilo de la card de detalle; IMAGE_SIDE usa el recorte vertical imageUrl.
+  cardLayout PoiCardLayout @default(IMAGE_TOP)
 
   @@index([vehicleId, mode, order])
 }

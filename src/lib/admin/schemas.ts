@@ -67,3 +67,44 @@ export const vehicleViewerPositionsSchema = z.partialRecord(
 );
 
 export type VehicleViewerPositionsInput = z.infer<typeof vehicleViewerPositionsSchema>;
+
+// Vista inicial del interior 360° — espejo de los CHECK de Vehicle
+// (interiorStartX/Y/Zoom). Por campo: valor = guardar, null = volver al
+// default, ausente = no tocar. X e Y viajan juntos (ambos número o ambos
+// null); el zoom es independiente. z.number() ya rechaza NaN e Infinity.
+const startCoord = (what: string) =>
+  z
+    .number({ error: `${what} debe ser un número.` })
+    .min(0, `${what} debe estar entre 0 y 1.`)
+    .max(1, `${what} debe estar entre 0 y 1.`)
+    .nullable()
+    .optional();
+
+export const interiorStartViewSchema = z
+  .object({
+    startX: startCoord("La posición horizontal"),
+    startY: startCoord("La posición vertical"),
+    startZoom: z
+      .number({ error: "El zoom debe ser un número." })
+      .int("El zoom debe ser un entero entre 0 y 100.")
+      .min(0, "El zoom debe ser un entero entre 0 y 100.")
+      .max(100, "El zoom debe ser un entero entre 0 y 100.")
+      .nullable()
+      .optional(),
+  })
+  .superRefine((v, ctx) => {
+    const { startX: x, startY: y, startZoom: zoom } = v;
+    if ((x === undefined) !== (y === undefined) || (x === null) !== (y === null)) {
+      ctx.addIssue({ code: "custom", message: "La posición inicial necesita X e Y juntos (o ninguno)." });
+    } else if (x === undefined && zoom === undefined) {
+      ctx.addIssue({ code: "custom", message: "No hay cambios que guardar." });
+    }
+  });
+
+export type InteriorStartViewInput = z.infer<typeof interiorStartViewSchema>;
+
+// Estilo de la card de detalle de un destacado (enum PoiCardLayout). Opcional
+// al guardar: ausente = no tocar el valor guardado (al crear, la BD pone
+// IMAGE_TOP). IMAGE_SIDE solo aplica en desktop; en mobile siempre va la
+// imagen arriba.
+export const poiCardLayoutSchema = z.enum(["IMAGE_TOP", "IMAGE_SIDE"]).optional();

@@ -47,8 +47,18 @@ const ANCHOR_MARGIN = 16;
  *   en vez de asumir un ancho/alto fijo.
  */
 export function PoiDetailPanel({ poi, onClose, desktopBottomOffset, anchorRect }: PoiDetailPanelProps) {
+  // Imagen de la card: 16:9 (imageMobile, o `image` de fallback) arriba en
+  // todos los viewports; con cardLayout "side" en DESKTOP pasa a ser el
+  // recorte vertical `image` a la izquierda. Sin `image` no hay recorte
+  // vertical, así que "side" cae al estilo normal (nunca una imagen horizontal
+  // aplastada en una columna angosta).
+  const topImage = poi.imageMobile ?? poi.image;
+  const side = poi.cardLayout === "side" && !!poi.image;
   const cardRef = useRef<HTMLDivElement>(null);
   const [anchoredPos, setAnchoredPos] = useState<{ left: number; top: number } | null>(null);
+  // Cambia al cargar la imagen (alto natural, desconocido al montar) para
+  // volver a medir la card anclada.
+  const [imageLoads, setImageLoads] = useState(0);
 
   useLayoutEffect(() => {
     // Envuelta en una función nombrada (no `setAnchoredPos` directo) para
@@ -72,7 +82,7 @@ export function PoiDetailPanel({ poi, onClose, desktopBottomOffset, anchorRect }
       window.innerHeight - panelH - ANCHOR_MARGIN
     );
     apply({ left, top });
-  }, [anchorRect]);
+  }, [anchorRect, imageLoads]);
 
   return (
     <motion.div
@@ -99,7 +109,11 @@ export function PoiDetailPanel({ poi, onClose, desktopBottomOffset, anchorRect }
     >
       <div
         ref={cardRef}
-        className="relative flex h-full w-full flex-col overflow-x-hidden overflow-y-auto rounded-t-3xl bg-white text-left shadow-2xl lg:pointer-events-auto lg:h-auto lg:max-w-md lg:rounded-3xl"
+        className={cn(
+          "relative flex h-full w-full flex-col overflow-x-hidden overflow-y-auto rounded-t-3xl bg-white text-left shadow-2xl lg:pointer-events-auto lg:h-auto lg:rounded-3xl",
+          // "side" ensancha la card para que el texto respire junto a la imagen.
+          side ? "lg:max-w-2xl lg:flex-row" : "lg:max-w-md"
+        )}
       >
         <button
           type="button"
@@ -111,24 +125,37 @@ export function PoiDetailPanel({ poi, onClose, desktopBottomOffset, anchorRect }
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
-        {poi.image && (
-          // eslint-disable-next-line @next/next/no-img-element -- imagen suelta de recursos/Iconos
-          <img
-            // Horizontal en TODOS los viewports (pedido explícito): el recorte
-            // 16:9 manda; `image` queda de fallback (puntos de interior, o
-            // destacados viejos sin recorte mobile). Caja 16:9 + contain: la
-            // foto se ve COMPLETA, sin recortar arriba/abajo (pedido
-            // explícito); aspect-video además reserva el alto antes de que
-            // cargue (el anclaje de interior mide la card al montar).
-            // max-h-[40vh]: en mobile horizontal la hoja es baja — ahí la
-            // foto se achica (contain) en vez de ocupar toda la hoja.
-            src={poiImageAssetUrl(poi.imageMobile ?? poi.image)}
-            alt=""
-            aria-hidden
-            className="aspect-video max-h-[40vh] w-full shrink-0 object-contain"
-          />
+        {topImage && (
+          // Borde a borde de la card (pedido explícito): sin padding, alto
+          // natural — se ve COMPLETA, sin recorte ni bandas. El padding vive
+          // solo en el bloque de texto. En "side" la columna mide w-56 y, en
+          // desktop, <picture> cambia al recorte vertical (9:16 → ~400px de
+          // alto, acotado por el ancho); el redondeo lo da el overflow de la
+          // card. h-full + object-cover solo es red de seguridad si el texto
+          // fuera más alto que la imagen. Como el alto se conoce al cargar,
+          // onLoad re-dispara el anclaje de interior (que mide la card).
+          <div className={cn("shrink-0", side && "lg:max-h-[30rem] lg:w-56 lg:overflow-hidden")}>
+            <picture className="contents">
+              {side && <source media={DESKTOP_QUERY} srcSet={poiImageAssetUrl(poi.image!)} />}
+              <img
+                src={poiImageAssetUrl(topImage)}
+                alt=""
+                aria-hidden
+                onLoad={() => setImageLoads((n) => n + 1)}
+                className={cn("block h-auto w-full", side && "lg:h-full lg:object-cover")}
+              />
+            </picture>
+          </div>
         )}
-        <div className="shrink-0 p-5 lg:p-6">
+        {/* pr-14: el botón cerrar (absolute arriba-derecha) queda sobre este
+            bloque cuando no hay imagen arriba, y no debe tapar el título. */}
+        <div
+          className={cn(
+            "shrink-0 p-5 lg:p-6",
+            !topImage && "pr-14 lg:pr-14",
+            side && "lg:min-w-0 lg:flex-1 lg:shrink lg:pr-14"
+          )}
+        >
           <p className="text-base font-bold text-[#12141A] lg:text-xl">{poi.title}</p>
           <p className="mt-1.5 text-sm leading-relaxed text-[#6B7280] lg:mt-3 lg:text-sm">{poi.description}</p>
         </div>

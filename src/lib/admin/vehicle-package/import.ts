@@ -263,6 +263,9 @@ async function run(user: AdminUser, zipPath: string, written: string[], markComm
           interiorPanoramaMobileUrl: panorama?.mobileUrl ?? null,
           interiorPanoramaWidth: panorama?.width ?? null,
           interiorPanoramaHeight: panorama?.height ?? null,
+          interiorStartX: m.interiorStartX,
+          interiorStartY: m.interiorStartY,
+          interiorStartZoom: m.interiorStartZoom,
           featureIcons: {
             create: m.vehicle.featureIcons.map((key, order) => ({ hotspotIconId: iconId.get(key) as string, order })),
           },
@@ -288,6 +291,7 @@ async function run(user: AdminUser, zipPath: string, written: string[], markComm
               order: p.order,
               iconSize: p.iconSize,
               blink: p.blink,
+              cardLayout: p.cardLayout,
               frame: p.frame,
               // El zoom es solo de exterior (igual que en el servicio de POI).
               zoomScale: p.mode === "EXTERIOR" ? p.zoomScale : null,

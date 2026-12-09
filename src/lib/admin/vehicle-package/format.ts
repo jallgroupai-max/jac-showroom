@@ -105,6 +105,8 @@ const poiSchema = z.object({
   order: z.number().int().min(0),
   iconSize: z.number().int().min(50).max(200),
   blink: z.enum(["SOFT", "FAST", "NONE"]),
+  /** Estilo de la card de detalle. Ausente en paquetes anteriores = IMAGE_TOP. */
+  cardLayout: z.enum(["IMAGE_TOP", "IMAGE_SIDE"]).default("IMAGE_TOP"),
   /** EXTERIOR: fotograma 1–36 al que gira el vehículo. */
   frame: z.number().int().min(1).max(FRAME_COUNT).nullable(),
   /** EXTERIOR: zoom tras llegar al fotograma. Los tres juntos o ninguno (igual
@@ -154,6 +156,11 @@ export const manifestSchema = z
     colors: z.array(colorSchema).max(40),
     pointsOfInterest: z.array(poiSchema).max(200),
     interiorPanorama: imagePath.nullable(),
+    /** Vista inicial del interior: X/Y normalizados 0–1 (juntos o ninguno) y
+     * zoomLvl de PSV 0–100. Ausentes en paquetes anteriores = null (default). */
+    interiorStartX: z.number().min(0).max(1).nullable().default(null),
+    interiorStartY: z.number().min(0).max(1).nullable().default(null),
+    interiorStartZoom: z.number().int().min(0).max(100).nullable().default(null),
     images: z.object({ card: imagePath.nullable(), ownBackground: imagePath.nullable() }),
     viewerPositions: z
       .array(
@@ -174,6 +181,9 @@ export const manifestSchema = z
     if (colorDupes.length) ctx.addIssue({ code: "custom", message: `Colores repetidos: ${colorDupes.join(", ")}` });
     const presetDupes = dupes(m.viewerPositions.map((p) => p.preset));
     if (presetDupes.length) ctx.addIssue({ code: "custom", message: `Posiciones repetidas: ${presetDupes.join(", ")}` });
+    if ((m.interiorStartX === null) !== (m.interiorStartY === null)) {
+      ctx.addIssue({ code: "custom", message: "La vista inicial del interior necesita interiorStartX e interiorStartY juntos o ninguno." });
+    }
     for (const poi of m.pointsOfInterest) {
       if (poi.mode === "INTERIOR" && (poi.textureX === null || poi.textureY === null)) {
         ctx.addIssue({ code: "custom", message: `El punto interior "${poi.title}" no tiene posición` });

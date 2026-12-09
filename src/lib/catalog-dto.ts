@@ -41,6 +41,10 @@ export interface VehicleDTO {
   variants: VariantDTO[];
   interiorImageUrl?: string;
   interiorImageUrlMobile?: string;
+  /** Vista inicial del interior (ver InteriorSprites). Ausente = default. */
+  interiorStartX?: number;
+  interiorStartY?: number;
+  interiorStartZoom?: number;
   specGroups: SpecGroup[];
   warrantyLabel: string;
   /** Ya serializable — panoramaPosition viene en píxeles de textura (el
@@ -97,6 +101,9 @@ export function hydrateVehicle(dto: VehicleDTO): Vehicle {
       sprites: [],
       imageUrl: dto.interiorImageUrl,
       imageUrlMobile: dto.interiorImageUrlMobile,
+      startX: dto.interiorStartX,
+      startY: dto.interiorStartY,
+      startZoom: dto.interiorStartZoom,
     },
     specGroups: dto.specGroups,
     warrantyLabel: dto.warrantyLabel,
@@ -168,6 +175,9 @@ export function mockCatalogDTO(): CatalogDTO {
       })),
       interiorImageUrl: v.interior.imageUrl,
       interiorImageUrlMobile: v.interior.imageUrlMobile,
+      interiorStartX: v.interior.startX,
+      interiorStartY: v.interior.startY,
+      interiorStartZoom: v.interior.startZoom,
       specGroups: v.specGroups,
       warrantyLabel: v.warrantyLabel,
       pointsOfInterest: v.pointsOfInterest,

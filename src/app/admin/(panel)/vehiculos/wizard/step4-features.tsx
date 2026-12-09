@@ -31,17 +31,27 @@ export type ExteriorPoi = {
   imageMobileUrl: string | null;
   frame: number;
   iconSize: number;
+  cardLayout: "IMAGE_TOP" | "IMAGE_SIDE";
   /** null los tres = sin zoom. Foco normalizado 0–1 sobre el fotograma. */
   zoomScale: number | null;
   zoomX: number | null;
   zoomY: number | null;
 };
 
-// Un solo recorte horizontal 16:9: el panel del showroom muestra la foto
-// horizontal en TODOS los viewports. Se guarda en ambos campos (imageUrl e
-// imageMobileUrl) para no tocar el servidor; los destacados viejos con
-// recorte 9:16 en imageUrl siguen mostrando su imageMobileUrl.
+// "Imagen arriba": un solo recorte horizontal 16:9, que se guarda en ambos
+// campos (imageUrl e imageMobileUrl); el panel del showroom lo muestra en
+// TODOS los viewports. "Imagen al lado": el showroom usa en desktop el recorte
+// VERTICAL 9:16 (imageUrl) y en mobile el horizontal (imageMobileUrl), así que
+// el editor pide los dos por separado.
 const CROP_ASPECT = 16 / 9;
+const CROP_ASPECT_VERTICAL = 9 / 16;
+
+type CropKind = "horizontal" | "vertical";
+
+const CARD_LAYOUT_OPTIONS: { value: ExteriorPoi["cardLayout"]; label: string }[] = [
+  { value: "IMAGE_TOP", label: "Imagen arriba" },
+  { value: "IMAGE_SIDE", label: "Imagen al lado" },
+];
 
 type CropState = { crop: Point; zoom: number; pixelArea: Area | null };
 const INITIAL_CROP_STATE: CropState = { crop: { x: 0, y: 0 }, zoom: 1, pixelArea: null };
@@ -137,6 +147,7 @@ function FeatureCard({
   const [zoomScale, setZoomScale] = useState(poi?.zoomScale ?? POI_ZOOM_LIMITS.default);
   const [zoomPoint, setZoomPoint] = useState({ x: poi?.zoomX ?? 0.5, y: poi?.zoomY ?? 0.5 });
   const [iconId, setIconId] = useState(poi?.iconId ?? icons[0]?.id ?? "");
+  const [cardLayout, setCardLayout] = useState<ExteriorPoi["cardLayout"]>(poi?.cardLayout ?? "IMAGE_TOP");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -145,7 +156,12 @@ function FeatureCard({
   // y el servidor conserva lo que ya había.
   const [preview, setPreview] = useState<string | null>(poi?.imageMobileUrl ?? poi?.imageUrl ?? null);
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
+  // Recorte vertical 9:16 (solo "Imagen al lado"). Sin cambios, imageUrl se
+  // conserva tal cual en el servidor.
+  const [previewVertical, setPreviewVertical] = useState<string | null>(poi?.imageUrl ?? null);
+  const [imageBlobVertical, setImageBlobVertical] = useState<Blob | null>(null);
 
+  const [cropKind, setCropKind] = useState<CropKind>("horizontal");
   const [rawSrc, setRawSrc] = useState<string | null>(null);
   const [cropState, setCropState] = useState<CropState>(INITIAL_CROP_STATE);
   const [cropError, setCropError] = useState<string | null>(null);
@@ -157,12 +173,20 @@ function FeatureCard({
     formData.set("iconId", iconId);
     formData.set("frame", String(frame));
     formData.set("iconSize", String(iconSize));
+    formData.set("cardLayout", cardLayout);
     // Sin zoom = los tres campos vacíos (el servidor los guarda en null).
     formData.set("zoomScale", zoomEnabled ? String(zoomScale) : "");
     formData.set("zoomX", zoomEnabled ? String(zoomPoint.x) : "");
     formData.set("zoomY", zoomEnabled ? String(zoomPoint.y) : "");
     if (poi) formData.set("id", poi.id);
-    if (imageBlob) {
+    if (cardLayout === "IMAGE_SIDE") {
+      // Cada recorte a su campo. Si aún no hay recorte vertical (ni nuevo ni
+      // guardado), el horizontal también ocupa imageUrl para que la card no
+      // quede sin imagen en desktop hasta que se suba el vertical.
+      if (imageBlob) formData.set("imageMobile", imageBlob, "mobile.webp");
+      if (imageBlobVertical) formData.set("imageDesktop", imageBlobVertical, "desktop.webp");
+      else if (imageBlob && !poi?.imageUrl) formData.set("imageDesktop", imageBlob, "desktop.webp");
+    } else if (imageBlob) {
       formData.set("imageDesktop", imageBlob, "desktop.webp");
       formData.set("imageMobile", imageBlob, "mobile.webp");
     }
@@ -174,12 +198,14 @@ function FeatureCard({
       }
       setSaved(true);
       setImageBlob(null);
+      setImageBlobVertical(null);
       onDone();
       router.refresh();
     });
   }
 
-  function startCrop(file: File) {
+  function startCrop(file: File, kind: CropKind) {
+    setCropKind(kind);
     setCropError(null);
     setCropState(INITIAL_CROP_STATE);
     setRawSrc(URL.createObjectURL(file));
@@ -194,8 +220,13 @@ function FeatureCard({
     setApplyingCrop(true);
     try {
       const blob = await getCroppedImageBlob(rawSrc, area);
-      setImageBlob(blob);
-      setPreview(URL.createObjectURL(blob));
+      if (cropKind === "vertical") {
+        setImageBlobVertical(blob);
+        setPreviewVertical(URL.createObjectURL(blob));
+      } else {
+        setImageBlob(blob);
+        setPreview(URL.createObjectURL(blob));
+      }
       setRawSrc(null);
     } catch {
       setCropError("No se pudo generar el recorte — probá de nuevo.");
@@ -222,11 +253,14 @@ function FeatureCard({
       action={submit}
       className="flex flex-col overflow-hidden rounded-[18px] border border-[var(--adm-line)]"
     >
-      {/* Imagen del panel de detalle — un recorte horizontal 16:9 */}
+      {/* Imagen del panel de detalle — recorte horizontal 16:9 (y vertical
+          9:16 con "Imagen al lado") */}
       {rawSrc ? (
         <div className="flex flex-col gap-2.5 border-b border-[var(--adm-line)] bg-[var(--adm-surface-soft)] p-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold">Recorte horizontal 16:9</span>
+            <span className="text-[11px] font-semibold">
+              {cropKind === "vertical" ? "Recorte vertical 9:16" : "Recorte horizontal 16:9"}
+            </span>
             <button
               type="button"
               onClick={() => setRawSrc(null)}
@@ -240,7 +274,7 @@ function FeatureCard({
               image={rawSrc}
               crop={cropState.crop}
               zoom={cropState.zoom}
-              aspect={CROP_ASPECT}
+              aspect={cropKind === "vertical" ? CROP_ASPECT_VERTICAL : CROP_ASPECT}
               rotation={0}
               onCropChange={(crop) => setCropState((s) => ({ ...s, crop }))}
               onZoomChange={(zoom) => setCropState((s) => ({ ...s, zoom }))}
@@ -284,12 +318,42 @@ function FeatureCard({
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) startCrop(file);
+              if (file) startCrop(file, "horizontal");
               e.target.value = "";
             }}
           />
         </label>
       )}
+
+      {/* Recorte vertical — la card "Imagen al lado" lo muestra en desktop. */}
+      {cardLayout === "IMAGE_SIDE" && !rawSrc ? (
+        <div className="flex items-center gap-3 border-b border-[var(--adm-line)] bg-[var(--adm-surface-soft)] px-3 py-2.5">
+          <label className="relative flex h-[96px] w-[54px] flex-none cursor-pointer items-center justify-center overflow-hidden rounded-[8px] border border-[var(--adm-line)] bg-[var(--adm-surface)] hover:border-black">
+            {previewVertical ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={previewVertical} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+                <path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6" />
+              </svg>
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) startCrop(file, "vertical");
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <p className="text-[12px] leading-[1.45] text-[var(--adm-muted)]">
+            <span className="font-semibold text-black">Recorte vertical 9:16.</span> Es la imagen
+            que se ve a la izquierda en desktop; en mobile se usa el recorte horizontal de arriba.
+          </p>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-3 p-[18px]">
         <input
@@ -305,6 +369,35 @@ function FeatureCard({
           placeholder="Describe el atributo en una o dos líneas."
           className={`${inputClass} resize-y py-3 text-[13.5px] leading-[1.55]`}
         />
+
+        {/* Estilo de la card de detalle en el showroom */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#6b6b6b]">
+            Estilo de la card
+          </span>
+          <div className="flex items-center gap-1.5">
+            {CARD_LAYOUT_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={cardLayout === opt.value}
+                onClick={() => setCardLayout(opt.value)}
+                className={`h-8 flex-1 cursor-pointer rounded-full border text-[11.5px] font-semibold ${
+                  cardLayout === opt.value
+                    ? "border-black bg-black text-white"
+                    : "border-[var(--adm-border-input)] bg-white text-black hover:border-black"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {cardLayout === "IMAGE_SIDE" ? (
+            <p className="text-[12px] text-[var(--adm-muted)]">
+              Solo aplica en desktop; en mobile la imagen siempre va arriba.
+            </p>
+          ) : null}
+        </div>
 
         {/* Ícono vinculado */}
         <div className="flex flex-wrap gap-1.5">

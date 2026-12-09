@@ -155,6 +155,7 @@ export async function prepareVehicleExport(vehicleId: string): Promise<PreparedE
       order: p.order,
       iconSize: p.iconSize,
       blink: p.blink,
+      cardLayout: p.cardLayout,
       frame: p.frame,
       zoomScale: p.zoomScale,
       zoomX: p.zoomX,
@@ -165,6 +166,9 @@ export async function prepareVehicleExport(vehicleId: string): Promise<PreparedE
       imageMobile: ok(poiRefs[i].imageMobile, `imagen mobile del punto "${p.title}"`),
     })),
     interiorPanorama: ok(panoramaRef, "panorámica interior"),
+    interiorStartX: v.interiorStartX,
+    interiorStartY: v.interiorStartY,
+    interiorStartZoom: v.interiorStartZoom,
     images: { card: ok(cardRef, "imagen de la card"), ownBackground: ok(backgroundRef, "fondo propio") },
     viewerPositions: v.viewerPositions.map((p) => ({
       preset: p.preset,

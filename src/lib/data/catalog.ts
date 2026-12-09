@@ -126,6 +126,7 @@ function toVehicleDTO(v: VehicleRow): VehicleDTO {
     imageMobile: p.imageMobileUrl ?? undefined,
     iconSize: p.iconSize,
     blink: p.blink === "SOFT" ? "soft" : p.blink === "FAST" ? "fast" : "none",
+    cardLayout: p.cardLayout === "IMAGE_SIDE" ? "side" : "top",
     // 0–1 almacenado (§1.5) → píxeles de textura, que es lo que espera el
     // visor (interior-panorama.tsx / Photo Sphere Viewer).
     panoramaPosition:
@@ -154,6 +155,9 @@ function toVehicleDTO(v: VehicleRow): VehicleDTO {
     variants,
     interiorImageUrl: v.interiorPanoramaUrl ?? undefined,
     interiorImageUrlMobile: v.interiorPanoramaMobileUrl ?? undefined,
+    interiorStartX: v.interiorStartX ?? undefined,
+    interiorStartY: v.interiorStartY ?? undefined,
+    interiorStartZoom: v.interiorStartZoom ?? undefined,
     specGroups,
     warrantyLabel: v.warrantyLabel,
     pointsOfInterest,

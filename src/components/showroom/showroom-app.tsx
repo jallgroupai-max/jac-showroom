@@ -361,6 +361,11 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
             vehicleKey={vehicle.slug}
             spriteSets={spriteSets}
             panoramaUrl={interiorImageUrl}
+            panoramaStart={{
+              x: vehicle.interior.startX,
+              y: vehicle.interior.startY,
+              zoom: vehicle.interior.startZoom,
+            }}
             onClosePanorama={() => changeViewMode("exterior")}
             interiorPoints={interiorPoints}
             activePoiId={activePoiId}

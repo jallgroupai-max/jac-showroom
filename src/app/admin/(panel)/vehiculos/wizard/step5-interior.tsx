@@ -6,7 +6,12 @@ import { Viewer, EquirectangularAdapter } from "@photo-sphere-viewer/core";
 import { MarkersPlugin } from "@photo-sphere-viewer/markers-plugin";
 import "@photo-sphere-viewer/core/index.css";
 import "@photo-sphere-viewer/markers-plugin/index.css";
-import { saveInteriorPoi, deletePoi } from "@/lib/admin/api";
+import { saveInteriorPoi, deletePoi, saveVehicleInteriorStart } from "@/lib/admin/api";
+import {
+  DEFAULT_INTERIOR_ZOOM,
+  anglesToStartPoint,
+  startViewToAngles,
+} from "@/lib/interior-start-view";
 import { HotspotIconImage } from "./catalog-icon";
 
 // Paso 6 — Imagen 360° del interior y puntos de interés (Req 6/7).
@@ -29,6 +34,7 @@ export type InteriorPoi = {
   textureX: number | null;
   textureY: number | null;
   blink: "SOFT" | "FAST" | "NONE";
+  cardLayout: "IMAGE_TOP" | "IMAGE_SIDE";
 };
 
 export type InteriorIconOption = {
@@ -46,16 +52,28 @@ const BLINK_LABELS: Record<InteriorPoi["blink"], string> = {
   NONE: "Sin parpadeo",
 };
 
+const CARD_LAYOUT_LABELS: Record<InteriorPoi["cardLayout"], string> = {
+  IMAGE_TOP: "Imagen arriba",
+  IMAGE_SIDE: "Imagen al lado",
+};
+
+/** Vista inicial guardada del visor interior (null = por defecto). */
+export type InteriorStartView = { x: number; y: number } | null;
+
 export function Step5Interior({
   vehicleId,
   panoramaUrl,
   pois,
   icons,
+  startView,
+  startZoom,
 }: {
   vehicleId: string;
   panoramaUrl: string | null;
   pois: InteriorPoi[];
   icons: InteriorIconOption[];
+  startView: InteriorStartView;
+  startZoom: number | null;
 }) {
   return (
     <div className="flex max-w-[1180px] flex-col gap-[26px]">
@@ -71,7 +89,14 @@ export function Step5Interior({
       </div>
 
       {panoramaUrl ? (
-        <PanoramaPoiEditor vehicleId={vehicleId} panoramaUrl={panoramaUrl} pois={pois} icons={icons} />
+        <PanoramaPoiEditor
+          vehicleId={vehicleId}
+          panoramaUrl={panoramaUrl}
+          pois={pois}
+          icons={icons}
+          startView={startView}
+          startZoom={startZoom}
+        />
       ) : null}
 
       <PanoramaUploader vehicleId={vehicleId} panoramaUrl={panoramaUrl} />
@@ -193,14 +218,19 @@ function PanoramaPoiEditor({
   panoramaUrl,
   pois,
   icons,
+  startView,
+  startZoom,
 }: {
   vehicleId: string;
   panoramaUrl: string;
   pois: InteriorPoi[];
   icons: InteriorIconOption[];
+  startView: InteriorStartView;
+  startZoom: number | null;
 }) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<Viewer | null>(null);
   const pluginRef = useRef<MarkersPlugin | null>(null);
   const panoSizeRef = useRef<{ width: number; height: number } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -221,6 +251,8 @@ function PanoramaPoiEditor({
 
     let viewer: Viewer | null = null;
     let disposed = false;
+    // El editor abre en la vista inicial guardada: es lo que verá el usuario.
+    const { yaw, pitch } = startViewToAngles({ x: startView?.x, y: startView?.y });
     // Diferido un frame por la misma razón que interior-panorama.tsx: el
     // montaje fantasma de StrictMode (dev) creaba un viewer cuyo destroy()
     // abortaba la descarga compartida de la panorámica y el definitivo
@@ -231,7 +263,9 @@ function PanoramaPoiEditor({
         container,
         panorama: panoramaUrl,
         navbar: false,
-        defaultZoomLvl: 75,
+        defaultYaw: yaw,
+        defaultPitch: pitch,
+        defaultZoomLvl: startZoom ?? DEFAULT_INTERIOR_ZOOM,
         touchmoveTwoFingers: false,
         // Mismo adapter y misma opción que el visor público: la esfera se lee
         // por su relación 2:1, ignorando metadatos XMP de recorte.
@@ -239,6 +273,7 @@ function PanoramaPoiEditor({
         plugins: [[MarkersPlugin, { markers: [] }]],
       });
 
+      viewerRef.current = viewer;
       let retried = false;
       viewer.addEventListener("panorama-error", () => {
         if (!retried && !disposed && viewer) {
@@ -282,6 +317,8 @@ function PanoramaPoiEditor({
           fd.set("textureY", String(textureY));
           fd.set("blink", base?.blink ?? "SOFT");
           fd.set("iconSize", String(base?.iconSize ?? 100));
+          // Recolocar conserva el estilo; un punto nuevo toma el default de la BD.
+          if (base) fd.set("cardLayout", base.cardLayout);
           const result = await saveInteriorPoi(vehicleId, fd);
           if (!result.ok) setError(result.error);
           else {
@@ -301,9 +338,12 @@ function PanoramaPoiEditor({
       disposed = true;
       cancelAnimationFrame(raf);
       pluginRef.current = null;
+      viewerRef.current = null;
       viewer?.destroy();
     };
     // panoramaUrl es la única dependencia real: cambiarla recrea el viewer.
+    // La vista inicial solo se lee al crearlo (guardarla no debe mover la
+    // cámara del admin).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panoramaUrl, vehicleId]);
 
@@ -338,6 +378,12 @@ function PanoramaPoiEditor({
 
       {/* Lista lateral — 1:1 con el aside del prototipo */}
       <aside className="flex flex-col gap-4 rounded-[18px] border border-[var(--adm-line)] p-5">
+        <StartViewControls
+          vehicleId={vehicleId}
+          viewerRef={viewerRef}
+          saved={startView !== null || startZoom !== null}
+        />
+
         <div className="flex items-center justify-between">
           <span className="text-sm font-bold">Puntos de interés</span>
           <span className="text-xs text-[var(--adm-fainter)]">
@@ -365,6 +411,75 @@ function PanoramaPoiEditor({
           ))
         )}
       </aside>
+    </div>
+  );
+}
+
+// Vista inicial: el admin navega el MISMO visor del editor y fija lo que está
+// viendo. Se guarda el punto normalizado 0–1 (yaw/pitch convertidos) y el zoom
+// actual de PSV; "Restablecer" manda null y vuelve al centro con zoom 75.
+function StartViewControls({
+  vehicleId,
+  viewerRef,
+  saved,
+}: {
+  vehicleId: string;
+  viewerRef: React.RefObject<Viewer | null>;
+  saved: boolean;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function run(patch: Parameters<typeof saveVehicleInteriorStart>[1]) {
+    setError(null);
+    startTransition(async () => {
+      const result = await saveVehicleInteriorStart(vehicleId, patch);
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
+  }
+
+  function saveCurrentView() {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    const { yaw, pitch } = viewer.getPosition();
+    const { x, y } = anglesToStartPoint(yaw, pitch);
+    run({ startX: x, startY: y, startZoom: Math.round(viewer.getZoomLevel()) });
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5 border-b border-[var(--adm-line)] pb-4">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-bold">Vista inicial</span>
+        <span className="text-xs text-[var(--adm-fainter)]">{saved ? "Personalizada" : "Por defecto"}</span>
+      </div>
+      <p className="text-[12.5px] text-[var(--adm-faint)]">
+        Mueve y haz zoom en la vista hasta dejarla como quieres que el cliente la vea al entrar al interior.
+      </p>
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          disabled={isPending}
+          onClick={saveCurrentView}
+          className="h-8 flex-1 cursor-pointer rounded-full border border-black bg-black text-[11.5px] font-semibold text-white disabled:opacity-40"
+        >
+          {isPending ? "Guardando…" : "Usar esta vista"}
+        </button>
+        <button
+          type="button"
+          disabled={isPending || !saved}
+          onClick={() => run({ startX: null, startY: null, startZoom: null })}
+          className="h-8 flex-1 cursor-pointer rounded-full border border-[var(--adm-border-input)] bg-white text-[11.5px] font-semibold hover:border-black disabled:cursor-default disabled:opacity-40 disabled:hover:border-[var(--adm-border-input)]"
+        >
+          Restablecer
+        </button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-xs font-semibold text-[#b42318]">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -421,7 +536,7 @@ function PoiRow({
   const [imagePreview, setImagePreview] = useState<string | null>(poi.imageUrl);
 
   function save(
-    patch: Partial<Pick<InteriorPoi, "title" | "iconId" | "blink" | "description" | "iconSize">> & {
+    patch: Partial<Pick<InteriorPoi, "title" | "iconId" | "blink" | "description" | "iconSize" | "cardLayout">> & {
       image?: File;
     },
   ) {
@@ -435,6 +550,7 @@ function PoiRow({
       fd.set("textureY", String(poi.textureY ?? 0.5));
       fd.set("blink", patch.blink ?? poi.blink);
       fd.set("iconSize", String(patch.iconSize ?? iconSize));
+      fd.set("cardLayout", patch.cardLayout ?? poi.cardLayout);
       if (patch.image) fd.set("image", patch.image);
       await saveInteriorPoi(vehicleId, fd);
       router.refresh();
@@ -548,6 +664,26 @@ function PoiRow({
             }`}
           >
             {BLINK_LABELS[blink]}
+          </button>
+        ))}
+      </div>
+
+      {/* Estilo de la card de detalle (solo desktop; en mobile imagen arriba) */}
+      <div className="flex items-center gap-1.5" title="Solo aplica en desktop; en mobile la imagen siempre va arriba.">
+        {(Object.keys(CARD_LAYOUT_LABELS) as InteriorPoi["cardLayout"][]).map((cardLayout) => (
+          <button
+            key={cardLayout}
+            type="button"
+            disabled={busy}
+            aria-pressed={poi.cardLayout === cardLayout}
+            onClick={() => save({ cardLayout })}
+            className={`h-8 flex-1 cursor-pointer rounded-full border text-[11px] font-semibold ${
+              poi.cardLayout === cardLayout
+                ? "border-black bg-black text-white"
+                : "border-[var(--adm-border-input)] bg-white text-black hover:border-black"
+            }`}
+          >
+            {CARD_LAYOUT_LABELS[cardLayout]}
           </button>
         ))}
       </div>

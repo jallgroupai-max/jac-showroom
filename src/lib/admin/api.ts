@@ -205,6 +205,15 @@ export function saveVehicleViewerPositions(
   return post("/api/admin/vehicles/viewer-positions", { vehicleId, positions });
 }
 
+/** Vista inicial del interior 360°: valor = guardar, null = restablecer al
+ * default, ausente = no tocar (X e Y siempre juntos). */
+export function saveVehicleInteriorStart(
+  vehicleId: string,
+  patch: { startX?: number | null; startY?: number | null; startZoom?: number | null },
+): Promise<ActionResult> {
+  return post("/api/admin/vehicles/interior-start", { vehicleId, ...patch });
+}
+
 export function setVehicleStatus(vehicleId: string, action: StatusAction): Promise<ActionResult> {
   return post("/api/admin/vehicles/status", { vehicleId, action });
 }

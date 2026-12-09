@@ -6,6 +6,7 @@ import { writeAudit } from "@/lib/admin/audit";
 import { saveUpload, deleteUpload } from "@/lib/storage";
 import { decodeJsonFile } from "@/lib/admin/json-file";
 import { POI_ZOOM_LIMITS } from "@/lib/poi-zoom";
+import { poiCardLayoutSchema } from "@/lib/admin/schemas";
 import type { ActionResult } from "@/lib/admin/api-types";
 import type { AdminUser } from "@prisma/client";
 
@@ -23,6 +24,7 @@ const exteriorSchema = z.object({
   description: z.string().trim().max(400),
   frame: z.coerce.number().int().min(1).max(36),
   iconSize: iconSizeSchema,
+  cardLayout: poiCardLayoutSchema,
 });
 
 const interiorSchema = z.object({
@@ -34,6 +36,7 @@ const interiorSchema = z.object({
   textureY: z.coerce.number().min(0).max(1),
   blink: z.enum(["SOFT", "FAST", "NONE"]),
   iconSize: iconSizeSchema,
+  cardLayout: poiCardLayoutSchema,
 });
 
 const zoomSchema = z.object({
@@ -127,6 +130,7 @@ export async function saveExteriorPoi(
     description: input.description ?? "",
     frame: input.frame,
     iconSize: optional(input.iconSize),
+    cardLayout: optional(input.cardLayout) || undefined,
   });
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -176,6 +180,7 @@ export async function saveExteriorPoi(
             description: data.description,
             frame: data.frame,
             iconSize: data.iconSize,
+            ...(data.cardLayout && { cardLayout: data.cardLayout }),
             ...zoom,
             imageUrl,
             imageMobileUrl,
@@ -190,6 +195,7 @@ export async function saveExteriorPoi(
             description: data.description,
             frame: data.frame,
             iconSize: data.iconSize,
+            ...(data.cardLayout && { cardLayout: data.cardLayout }),
             ...zoom,
             imageUrl,
             imageMobileUrl,
@@ -228,6 +234,7 @@ export async function saveInteriorPoi(
     textureY: input.textureY,
     blink: input.blink,
     iconSize: optional(input.iconSize),
+    cardLayout: optional(input.cardLayout) || undefined,
   });
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
@@ -267,6 +274,7 @@ export async function saveInteriorPoi(
       textureY: data.textureY,
       blink: data.blink,
       iconSize: data.iconSize,
+      ...(data.cardLayout && { cardLayout: data.cardLayout }),
       imageUrl,
       // El zoom es solo de exterior: un punto de interior nunca lo conserva.
       ...NO_ZOOM,

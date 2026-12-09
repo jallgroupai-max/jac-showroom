@@ -7,6 +7,7 @@ import "@photo-sphere-viewer/core/index.css";
 import "@photo-sphere-viewer/markers-plugin/index.css";
 import type { MarkerAnchor, PointOfInterest } from "@/lib/types";
 import { iconAssetUrl } from "@/lib/mock-data";
+import { DEFAULT_INTERIOR_ZOOM, startViewToAngles } from "@/lib/interior-start-view";
 
 interface InteriorPanoramaProps {
   /** Panorámica equirectangular del interior. */
@@ -22,6 +23,11 @@ interface InteriorPanoramaProps {
    * MarkerAnchor) — showroom-app.tsx la usa para abrir PoiDetailPanel justo
    * sobre ese punto de la panorámica en vez de en una posición fija. */
   onSelectPoint: (id: string, anchor: MarkerAnchor) => void;
+  /** Vista inicial definida por el admin para ESTE vehículo (ver
+   * lib/interior-start-view.ts). Sin definir = centro y zoom 75. */
+  startX?: number;
+  startY?: number;
+  startZoom?: number;
 }
 
 /** HTML de cada marker: envoltorio + anillo de "gota de agua" (animación
@@ -44,7 +50,15 @@ const MARKER_ACTIVE_CLASS = "poi-marker--active";
  * sprite-viewer.tsx). El viewer maneja sus PROPIOS gestos — vive fuera del
  * contenedor de drag/zoom del sprite exterior.
  */
-export function InteriorPanorama({ imageUrl, points, activeId, onSelectPoint }: InteriorPanoramaProps) {
+export function InteriorPanorama({
+  imageUrl,
+  points,
+  activeId,
+  onSelectPoint,
+  startX,
+  startY,
+  startZoom,
+}: InteriorPanoramaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const markersPluginRef = useRef<MarkersPlugin | null>(null);
   // Callback siempre actualizado sin forzar recreación del viewer — el
@@ -59,6 +73,7 @@ export function InteriorPanorama({ imageUrl, points, activeId, onSelectPoint }: 
     const container = containerRef.current;
     if (!container) return;
     const markedPoints = points.filter((p) => p.panoramaPosition);
+    const { yaw, pitch } = startViewToAngles({ x: startX, y: startY });
     let viewer: Viewer | null = null;
     let disposed = false;
     // La creación se difiere un frame: en dev, StrictMode monta→desmonta→
@@ -73,10 +88,13 @@ export function InteriorPanorama({ imageUrl, points, activeId, onSelectPoint }: 
       viewer = new Viewer({
         container,
         panorama: imageUrl,
-        // Sin barra de controles: el zoom queda fijo en 75% (rueda/pellizco
-        // siguen funcionando, pero sin botones en pantalla).
+        // Sin barra de controles: el zoom parte de la vista inicial del
+        // vehículo (75% por defecto); rueda/pellizco siguen funcionando,
+        // pero sin botones en pantalla.
         navbar: false,
-        defaultZoomLvl: 75,
+        defaultYaw: yaw,
+        defaultPitch: pitch,
+        defaultZoomLvl: startZoom ?? DEFAULT_INTERIOR_ZOOM,
         // Un dedo alcanza para mirar alrededor (igual que en Changan).
         touchmoveTwoFingers: false,
         // La panorámica se lee SIEMPRE por su relación 2:1 (esfera completa),
@@ -128,9 +146,11 @@ export function InteriorPanorama({ imageUrl, points, activeId, onSelectPoint }: 
     };
     // `points` deliberadamente NO está en las deps: son estáticos por
     // vehículo (misma lista de mock-data.ts) — lo que sí cambia es
-    // `imageUrl` (vehículo distinto), que ya recrea el viewer entero.
+    // `imageUrl` (vehículo distinto), que ya recrea el viewer entero. La
+    // vista inicial también es por vehículo: va en las deps para que, si el
+    // visor se reutilizara con otra vista, arranque donde corresponde.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageUrl]);
+  }, [imageUrl, startX, startY, startZoom]);
 
   // Resalta el marker activo (mismo criterio visual que el anillo de los
   // botones de la toolbar exterior) sin recrear el viewer entero.

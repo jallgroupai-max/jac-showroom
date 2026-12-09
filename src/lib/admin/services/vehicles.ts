@@ -5,6 +5,7 @@ import { writeAudit } from "@/lib/admin/audit";
 import { saveUpload, deleteUpload } from "@/lib/storage";
 import { decodeJsonFile } from "@/lib/admin/json-file";
 import {
+  interiorStartViewSchema,
   vehicleBasicsSchema,
   vehicleSpecsSchema,
   vehicleViewerPositionsSchema,
@@ -297,6 +298,45 @@ export async function saveVehicleViewerPositions(
   revalidatePath(`/admin/vehiculos/${vehicleId}`);
   // El showroom es force-dynamic; se revalida igual (mismo criterio que
   // setVehicleStatus) por si eso cambia o ante el router cache del cliente.
+  revalidatePath("/");
+  revalidatePath(`/${vehicle.slug}`);
+  return { ok: true, id: vehicleId };
+}
+
+// ————————————————————————————————————————————————————————————————
+// Vista inicial del interior 360°: punto normalizado (X/Y) + zoom de PSV.
+// Reglas en interiorStartViewSchema (espejo de los CHECK de la DB). No exige
+// que el vehículo ya tenga panorámica: es solo configuración del visor.
+// ————————————————————————————————————————————————————————————————
+
+export async function saveVehicleInteriorStart(
+  user: AdminUser,
+  vehicleId: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const parsed = interiorStartViewSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+  const { startX, startY, startZoom } = parsed.data;
+
+  const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
+  if (!vehicle || vehicle.status === "ARCHIVED") return { ok: false, error: "El vehículo no existe." };
+
+  // `undefined` = Prisma no toca la columna; `null` = vuelve al default.
+  const data = { interiorStartX: startX, interiorStartY: startY, interiorStartZoom: startZoom };
+  await prisma.$transaction(async (tx) => {
+    await tx.vehicle.update({ where: { id: vehicleId }, data });
+    await writeAudit(tx, {
+      userId: user.id,
+      action: "update-interior-start-view",
+      entityType: "Vehicle",
+      entityId: vehicleId,
+      detail: { startX, startY, startZoom },
+    });
+  });
+
+  revalidatePath(`/admin/vehiculos/${vehicleId}`);
   revalidatePath("/");
   revalidatePath(`/${vehicle.slug}`);
   return { ok: true, id: vehicleId };

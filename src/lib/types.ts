@@ -45,6 +45,12 @@ export interface InteriorSprites {
   /** Variante mobile de la panorámica (≤4096px de ancho — límite de textura
    * de las GPU móviles). Si falta, se usa `imageUrl` también en mobile. */
   imageUrlMobile?: string;
+  /** Vista inicial del visor 360°: punto normalizado 0–1 sobre la textura
+   * (x e y juntos o ninguno; sin punto = centro) y zoomLvl de PSV 0–100
+   * (sin zoom = 75). Ver lib/interior-start-view.ts. */
+  startX?: number;
+  startY?: number;
+  startZoom?: number;
 }
 
 export interface SpecItem {
@@ -86,6 +92,11 @@ export interface PointOfInterest {
   /** Ritmo del anillo del marker de interior — configurable desde el panel
    * de administración. Ausente = "soft" (el comportamiento de siempre). */
   blink?: "soft" | "fast" | "none";
+  /** Estilo de la card de detalle: "top" = imagen arriba, texto abajo (default);
+   * "side" = imagen vertical (`image`) a la izquierda y texto a la derecha.
+   * "side" solo aplica en desktop — en mobile la card siempre va con la
+   * imagen arriba. */
+  cardLayout?: "top" | "side";
   /** Posición del ícono flotante SOBRE la panorámica 360 del interior —
    * coordenadas en píxeles de la textura equirectangular original (no del
    * viewport). Solo aplica en interior; en exterior el punto de interés se

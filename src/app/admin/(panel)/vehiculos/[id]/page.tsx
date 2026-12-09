@@ -148,6 +148,7 @@ async function Step4FeaturesLoader({ vehicle }: { vehicle: LoadedVehicle }) {
           imageMobileUrl: p.imageMobileUrl,
           frame: p.frame ?? 1,
           iconSize: p.iconSize,
+          cardLayout: p.cardLayout,
           zoomScale: p.zoomScale,
           zoomX: p.zoomX,
           zoomY: p.zoomY,
@@ -176,8 +177,15 @@ async function Step5InteriorLoader({ vehicle }: { vehicle: LoadedVehicle }) {
           textureX: p.textureX,
           textureY: p.textureY,
           blink: p.blink,
+          cardLayout: p.cardLayout,
         }))}
       icons={icons.filter((i) => i.group === "INTERIOR")}
+      startView={
+        vehicle.interiorStartX !== null && vehicle.interiorStartY !== null
+          ? { x: vehicle.interiorStartX, y: vehicle.interiorStartY }
+          : null
+      }
+      startZoom={vehicle.interiorStartZoom}
     />
   );
 }

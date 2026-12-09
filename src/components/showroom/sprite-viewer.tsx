@@ -30,6 +30,8 @@ interface SpriteViewerProps {
    * fondo de escena y el vehículo se RETIRAN y en su lugar el visor
    * panorámico (Photo Sphere Viewer) ocupa el espacio del fondo. */
   panoramaUrl?: string;
+  /** Vista inicial del panorama (ver InteriorPanorama). */
+  panoramaStart?: { x?: number; y?: number; zoom?: number };
   /** Cierra la vista interior (botón "Cerrar" flotante, solo desktop). */
   onClosePanorama?: () => void;
   /** Puntos de interés de INTERIOR (con `panoramaPosition`) a dibujar como
@@ -122,6 +124,7 @@ export function SpriteViewer({
   vehicleKey,
   spriteSets,
   panoramaUrl,
+  panoramaStart,
   onClosePanorama,
   interiorPoints,
   activePoiId,
@@ -307,6 +310,9 @@ export function SpriteViewer({
             points={interiorPoints ?? []}
             activeId={activePoiId ?? null}
             onSelectPoint={onSelectPoi ?? (() => {})}
+            startX={panoramaStart?.x}
+            startY={panoramaStart?.y}
+            startZoom={panoramaStart?.zoom}
           />
         </div>
 
