@@ -140,7 +140,7 @@ export function LoadingScreen({ vehicle, vehicles, scenes, onReady }: LoadingScr
   const percent = isReady ? 100 : total === 0 ? 99 : Math.min(99, Math.round((loaded / total) * 100));
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#F4F6F9] px-6 text-center">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-[#F4F6F9] px-6 text-center">
       {logoFailed ? (
         // Aún sin arte final en /assets/logo.webp: texto con el mismo estilo
         // que el logo del header.
@@ -198,6 +198,10 @@ export function LoadingScreen({ vehicle, vehicles, scenes, onReady }: LoadingScr
           </button>
         )}
       </div>
+
+      <footer className="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] text-[11px] font-medium tracking-[0.1em] text-[#6B7280]">
+        v{process.env.NEXT_PUBLIC_APP_VERSION}
+      </footer>
     </div>
   );
 }

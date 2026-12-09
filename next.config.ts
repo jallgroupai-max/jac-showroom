@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
+import { version } from "./package.json";
 
 const nextConfig: NextConfig = {
+  // Versión de la app (package.json) inlineada en build — se muestra en el
+  // footer de la pantalla de carga. Se sube con `npm version patch|minor`.
+  env: { NEXT_PUBLIC_APP_VERSION: version },
   turbopack: {
     root: __dirname,
   },
