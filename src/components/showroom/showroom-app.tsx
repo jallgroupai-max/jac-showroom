@@ -34,6 +34,8 @@ interface ShowroomAppProps {
 // usado tanto acá (JS) como en las clases responsive del JSX de abajo.
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
+const QUALITY_LABEL: Record<Quality, string> = { low: "baja", medium: "media", high: "alta" };
+
 function subscribeToDesktopQuery(callback: () => void): () => void {
   const mql = window.matchMedia(DESKTOP_QUERY);
   mql.addEventListener("change", callback);
@@ -77,6 +79,8 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
   // Calidad con la que el Loading precargó los colores (según la conexión) —
   // la misma se exige al cambiar de vehículo.
   const [readyQuality, setReadyQuality] = useState<Quality>("low");
+  // Calidad que el visor está mostrando ahora (indicador abajo a la izquierda).
+  const [shownQuality, setShownQuality] = useState<Quality | null>(null);
   // Progreso de la precarga de TODOS los colores del vehículo activo.
   const [prep, setPrep] = useState({ slug: "", loaded: 0, total: 0, done: false });
   // subPhase explícito: null hasta que el usuario interactúa (cambia de
@@ -411,6 +415,12 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
             targetFrame={activePoi?.frame}
             targetZoom={activePoi?.zoom}
             viewerPositions={vehicle.viewerPositions}
+            onQualityChange={setShownQuality}
+            loading={
+              !colorsReady && effectiveViewMode === "exterior" ? (
+                <VehicleLoadingOverlay vehicle={vehicle} progress={prepProgress} quality={readyQuality} />
+              ) : undefined
+            }
           />
 
           {/* Botón de INGRESO flotando encima del carro — visible solo con
@@ -435,12 +445,6 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
             </button>
           )}
         </motion.div>
-
-        <AnimatePresence>
-          {!colorsReady && effectiveViewMode === "exterior" && (
-            <VehicleLoadingOverlay key="vehicle-loading" vehicle={vehicle} progress={prepProgress} quality={readyQuality} />
-          )}
-        </AnimatePresence>
 
         {/* Hint de "arrastra para rotar": mano deslizándose sobre la barra,
             centrada sobre el vehículo. Visible en TODOS los tamaños (el
@@ -627,6 +631,13 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
           </button>
         </div>
       )}
+
+      {/* Calidad visible (izquierda) y versión (derecha) — texto mínimo, mismo
+          gris que la versión del Loading. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0.5 z-20 flex justify-between px-2 text-[9px] font-medium tracking-[0.1em] text-[#6B7280]">
+        <span>{shownQuality ? `Calidad ${QUALITY_LABEL[shownQuality]}` : ""}</span>
+        <span>v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+      </div>
 
       <SpecsPanel vehicle={vehicle} open={specsOpen} onOpenChange={setSpecsOpen} />
 

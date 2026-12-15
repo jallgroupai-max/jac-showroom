@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Maximize, Minimize, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
-import type { MarkerAnchor, PointOfInterest, SpriteSet } from "@/lib/types";
+import type { MarkerAnchor, PointOfInterest, Quality, SpriteSet } from "@/lib/types";
 import { UNAVAILABLE_VEHICLE_IMAGE } from "@/lib/mock-data";
 import { FRAME_COUNT, warmDecodedFrames } from "@/lib/sprite-cache";
 import { MAX_SCALE, useVehicleViewer } from "@/hooks/use-vehicle-viewer";
@@ -76,6 +76,12 @@ interface SpriteViewerProps {
    * el de ancho más cercano, resuelto por media queries. Sin fila para el
    * preset del dispositivo (o sin esta prop) = encuadre por defecto de siempre. */
   viewerPositions?: ViewerPositions;
+  /** Calidad de los frames que se están mostrando (null en interior/panorama). */
+  onQualityChange?: (quality: Quality | null) => void;
+  /** Pantalla de carga del vehículo: con esto seteado el vehículo se OCULTA
+   * y en su lugar (centrado donde se dibuja) se muestra este contenido. El
+   * fondo de escena y el resto de la interfaz siguen visibles. */
+  loading?: ReactNode;
 }
 
 const ROTATE_STEP = 3; // frames por clic (~30°) en los botones manuales
@@ -139,6 +145,8 @@ export function SpriteViewer({
   targetFrame,
   targetZoom,
   viewerPositions,
+  onQualityChange,
+  loading,
 }: SpriteViewerProps) {
   // Barrido de cambio de color en TRES fases: "preload" (esperar el frame
   // visible del set nuevo — nunca barrer hacia una imagen a medio bajar),
@@ -242,6 +250,11 @@ export function SpriteViewer({
     return spriteSets.find((s) => s.quality === bestQuality) ?? null;
   }, [bestQuality, spriteSets]);
   const frameUrl = activeSet ? activeSet.frameUrl(frame) : null;
+
+  const shownQuality = panoramaUrl ? null : (activeSet?.quality ?? null);
+  useEffect(() => {
+    onQualityChange?.(shownQuality);
+  }, [shownQuality, onQualityChange]);
 
   // Pre-decodifica y mantiene vivos los frames del set activo (ver
   // warmDecodedFrames): sin esto, girar re-decodificaba cada frame en el
@@ -405,8 +418,29 @@ export function SpriteViewer({
               sin transform.
               Va en un div PROPIO (no en las capas motion.img del barrido):
               framer-motion pisa el transform de los elementos que anima. */}
+          <AnimatePresence>
+            {loading && (
+              <motion.div
+                key="vehicle-loading"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                // Misma caja que el sprite (h-[70%] / lg:h-full, apoyado en
+                // la línea de piso): el indicador queda en el centro del
+                // vehículo.
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[70%] items-center justify-center lg:h-full"
+              >
+                {loading}
+              </motion.div>
+            )}
+          </AnimatePresence>
           <div
-            className={cn("flex h-full w-full items-end justify-center", layer.inner.className)}
+            className={cn(
+              "flex h-full w-full items-end justify-center transition-opacity duration-300",
+              loading && "opacity-0",
+              layer.inner.className
+            )}
             style={layer.inner.style}
           >
           {unavailable ? (
