@@ -244,3 +244,19 @@
   -webkit-mask-composite: source-in, source-in;
   mask-composite: intersect, intersect;
 }
+
+/* Reflejo del vehículo en piso pulido (sprite-viewer.tsx): arranca en la línea
+   de contacto de las ruedas (--refl-start) con ~30% de intensidad y se
+   desvanece hacia abajo; los laterales se funden como el sprite. */
+.vehicle-reflection {
+  opacity: 0.3;
+  filter: blur(0.5px);
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent var(--refl-start), #000 var(--refl-start), transparent calc(var(--refl-start) + 30%)),
+    linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent var(--refl-start), #000 var(--refl-start), transparent calc(var(--refl-start) + 30%)),
+    linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
+}

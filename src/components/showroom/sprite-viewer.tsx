@@ -84,6 +84,47 @@ interface SpriteViewerProps {
   loading?: ReactNode;
 }
 
+const floorLineCache = new Map<string, Promise<number | null>>();
+
+/**
+ * Fila más baja con carrocería/ruedas opacas del frame, como fracción del
+ * alto (≈0.83 en los modelos actuales). Se ignoran las filas de sombra
+ * (alfa bajo) y las de pocos píxeles. null si no se puede leer el canvas.
+ */
+function measureFloorLine(url: string): Promise<number | null> {
+  let p = floorLineCache.get(url);
+  if (!p) {
+    p = new Promise((resolve) => {
+      const img = new window.Image();
+      img.onload = () => {
+        try {
+          const w = 200;
+          const h = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * w));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (!ctx) return resolve(null);
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h).data;
+          for (let y = h - 1; y >= 0; y--) {
+            let opaque = 0;
+            for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 200) opaque++;
+            if (opaque > w * 0.02) return resolve((y + 1) / h);
+          }
+          resolve(null);
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+    floorLineCache.set(url, p);
+  }
+  return p;
+}
+
 const ROTATE_STEP = 3; // frames por clic (~30°) en los botones manuales
 
 type FrameBox = { w: number; h: number; aspect: number };
@@ -250,6 +291,22 @@ export function SpriteViewer({
     return spriteSets.find((s) => s.quality === bestQuality) ?? null;
   }, [bestQuality, spriteSets]);
   const frameUrl = activeSet ? activeSet.frameUrl(frame) : null;
+
+  // Línea de contacto de las ruedas (fracción del alto del frame) para el
+  // reflejo del piso — se mide una vez por set (ver measureFloorLine).
+  const floorUrl = activeSet?.frameUrl(1) ?? null;
+  const [floor, setFloor] = useState<{ url: string; line: number } | null>(null);
+  useEffect(() => {
+    if (!floorUrl) return;
+    let cancelled = false;
+    measureFloorLine(floorUrl).then((line) => {
+      if (!cancelled && line != null) setFloor({ url: floorUrl, line });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [floorUrl]);
+  const floorLine = floor && floor.url === floorUrl ? floor.line : null;
 
   const shownQuality = panoramaUrl ? null : (activeSet?.quality ?? null);
   useEffect(() => {
@@ -511,6 +568,35 @@ export function SpriteViewer({
               // fondo ni controles) y compone con lo demás por anidación: el
               // encuadre/boost mobile lo aplica el div padre (`layer.inner`) y
               // la máscara `sprite-edge-fade` escala junto con el sprite.
+              <>
+              {/* Reflejo en piso pulido: el MISMO frame invertido, en espejo
+                  sobre la línea de contacto de las ruedas (no el borde de la
+                  imagen: los frames traen margen transparente debajo). Va
+                  como hermano del sprite — dentro, la máscara de bordes del
+                  sprite lo recortaría. Se retira con el zoom de destacado. */}
+              {floorLine != null && !zoomActive && (
+                <div
+                  aria-hidden
+                  className={cn(
+                    "vehicle-reflection pointer-events-none absolute bottom-0 left-1/2",
+                    layer.sprite.className.replace("sprite-edge-fade", "")
+                  )}
+                  style={
+                    {
+                      translate: `-50% ${(2 * floorLine - 1) * 100}%`,
+                      "--refl-start": `${(1 - floorLine) * 100}%`,
+                    } as React.CSSProperties
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- frame 360 servido directo */}
+                  <img
+                    src={activeSet.frameUrl(frame)}
+                    alt=""
+                    draggable={false}
+                    className="h-full w-auto max-w-full -scale-y-100 object-contain"
+                  />
+                </div>
+              )}
               <motion.div
                 ref={spriteRef}
                 initial={false}
@@ -539,6 +625,7 @@ export function SpriteViewer({
                   />
                 ))}
               </motion.div>
+              </>
             )
           ) : (
             <div className="h-16 w-16 animate-pulse rounded-full bg-white/40" aria-hidden />
