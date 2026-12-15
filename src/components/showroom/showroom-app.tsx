@@ -303,6 +303,9 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
     // se puede confirmar un vehículo disponible.
     const active = getVehicleBySlug(activeVehicleSlug);
     if (!active || !isVehicleAvailable(active)) return;
+    // Mientras se cargan sus colores no se entra: el ingreso se habilita
+    // solo al terminar (vuelve a aparecer el botón sobre el carro).
+    if (!colorsReady) return;
     setSubPhase("visualizer");
   }
 
@@ -430,7 +433,7 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
               (sin texto), un poco más grande en mobile; el fondo
               semitransparente con backdrop-blur deja ver el carro
               difuminado a través del botón. */}
-          {subPhase === "catalog" && isVehicleAvailable(vehicle) && (
+          {subPhase === "catalog" && isVehicleAvailable(vehicle) && colorsReady && (
             <button
               type="button"
               aria-label="Ver vehículo"
@@ -452,7 +455,7 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
             esté a la vista (exterior, visualizador abierto) y hasta la
             primera rotación de la sesión — ver hasRotated arriba. */}
         <AnimatePresence>
-          {!hasRotated && subPhase === "visualizer" && effectiveViewMode === "exterior" && (
+          {!hasRotated && colorsReady && subPhase === "visualizer" && effectiveViewMode === "exterior" && (
             <motion.div
               key="rotate-hint"
               initial={false}

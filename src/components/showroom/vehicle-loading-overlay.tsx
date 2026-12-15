@@ -48,7 +48,7 @@ export function VehicleLoadingOverlay({
         aria-valuenow={Math.round(progress * 100)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="relative h-1 w-40 overflow-hidden rounded-full bg-black/10"
+        className="relative h-2 w-40 overflow-hidden rounded-full border border-[#111318] bg-white/80"
       >
         <div
           className="h-full rounded-full bg-[#111318] transition-[width] duration-300 ease-out"
