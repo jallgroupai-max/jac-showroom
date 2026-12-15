@@ -1,4 +1,4 @@
-import type { Quality, SpriteSet } from "./types";
+import type { Quality, SpriteSet, Vehicle } from "./types";
 import { QUALITIES } from "./types";
 
 // Caché de sesión — ver docs/TRD.md §4.2 (requisito confirmado): los sets de
@@ -46,7 +46,10 @@ function preloadImage(url: string): Promise<void> {
     }
     const img = new window.Image();
     retainedImages.set(url, img);
-    img.onload = () => resolve();
+    // "Cargado" = descargado Y decodificado: sin decode() el primer pintado
+    // de cada frame (girar o cambiar de color) pagaba la decodificación en el
+    // hilo principal — ese era el delay al cambiar de color.
+    img.onload = () => img.decode().then(resolve, resolve);
     // Nunca romper la experiencia: un frame que falla no bloquea el resto.
     img.onerror = () => resolve();
     img.src = url;
@@ -232,6 +235,47 @@ export function warmDecodedFrames(setKey: string, spriteSet: SpriteSet): void {
     // decode() rechaza p. ej. ante un 404 — nunca romper la experiencia.
     img.decode().catch(() => {});
     imgs.push(img);
+  }
+}
+
+/** true si TODOS los colores con modelo 360° ya tienen en caché `quality`
+ * (o una superior). */
+export function areVehicleColorsCached(vehicle: Vehicle, quality: Quality): boolean {
+  const min = QUALITIES.indexOf(quality);
+  return vehicle.variants.every((v) => {
+    if (v.exteriorSprites.length === 0) return true;
+    const best = highestCachedQuality(spriteCacheKey(vehicle.slug, v.id));
+    return best !== null && QUALITIES.indexOf(best) >= min;
+  });
+}
+
+/**
+ * Descarga y decodifica los 36 frames de `quality` de TODOS los colores del
+ * vehículo — el color por defecto (variants[0]) primero. onProgress reporta
+ * (frames listos, total). Al terminar, las calidades superiores siguen
+ * bajando en segundo plano.
+ */
+export async function loadVehicleColors(
+  vehicle: Vehicle,
+  quality: Quality,
+  onProgress?: (loaded: number, total: number) => void
+): Promise<void> {
+  const variants = vehicle.variants.filter((v) => v.exteriorSprites.length > 0);
+  const total = variants.length * FRAME_COUNT;
+  const perVariant = new Map<string, number>();
+  const report = () => {
+    let sum = 0;
+    perVariant.forEach((n) => (sum += n));
+    onProgress?.(sum, total);
+  };
+  for (const v of variants) {
+    await loadSpriteSetQuality(spriteCacheKey(vehicle.slug, v.id), v.exteriorSprites, quality, (loaded) => {
+      perVariant.set(v.id, loaded);
+      report();
+    });
+  }
+  for (const v of variants) {
+    loadSpriteSetsProgressively(spriteCacheKey(vehicle.slug, v.id), v.exteriorSprites);
   }
 }
 

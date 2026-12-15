@@ -284,7 +284,9 @@ export function SpriteViewer({
     const done = () => {
       if (!cancelled) setWipe((w) => (w && w.phase === "preload" ? { ...w, phase: "sweep" } : w));
     };
-    img.onload = done;
+    // Barrer recién con el frame DECODIFICADO — nunca hacia una imagen que
+    // todavía se está decodificando (eso era el tirón del cambio de color).
+    img.onload = () => img.decode().then(done, done);
     img.onerror = done;
     img.src = frameUrl;
     return () => {

@@ -5,13 +5,8 @@ import { motion } from "framer-motion";
 import type { Scene, Vehicle } from "@/lib/types";
 import { readyThresholdForTier, useConnectionTier } from "@/lib/connection";
 import { getPreloadAssetUrls } from "@/lib/mock-data";
-import {
-  FRAME_COUNT,
-  loadSpriteSetQuality,
-  loadSpriteSetsProgressively,
-  preloadStaticAssets,
-  spriteCacheKey,
-} from "@/lib/sprite-cache";
+import type { Quality } from "@/lib/types";
+import { FRAME_COUNT, loadVehicleColors, preloadStaticAssets } from "@/lib/sprite-cache";
 
 /** Logo para el Loading — con fallback al texto "JAC" si el archivo aún no
  * existe en /public (mismo estilo que el logo de texto del header). */
@@ -24,7 +19,9 @@ interface LoadingScreenProps {
    * las cards, íconos y backgrounds a precargar. */
   vehicles: Vehicle[];
   scenes: Scene[];
-  onReady: () => void;
+  /** Recibe la calidad con la que se precargaron los colores — la misma se
+   * usa al cambiar de vehículo dentro del showroom. */
+  onReady: (quality: Quality) => void;
 }
 
 /**
@@ -79,34 +76,13 @@ export function LoadingScreen({ vehicle, vehicles, scenes, onReady }: LoadingScr
 
   useEffect(() => {
     let cancelled = false;
-    setSpritesDone(false);
-    // Cada variante reporta su progreso propio y acá se agrega la suma. La
-    // carga es SECUENCIAL y en orden: el color por defecto (variants[0])
-    // primero — es el que se ve al entrar — y después el resto de colores.
-    const perVariant = new Map<string, number>();
-    const report = () => {
-      if (cancelled) return;
-      let sum = 0;
-      perVariant.forEach((n) => {
-        sum += n;
-      });
-      setSpriteLoaded(sum);
-    };
-    (async () => {
-      for (const v of vehicle.variants) {
-        if (cancelled) return;
-        await loadSpriteSetQuality(
-          spriteCacheKey(vehicle.slug, v.id),
-          v.exteriorSprites,
-          threshold,
-          (loaded) => {
-            perVariant.set(v.id, loaded);
-            report();
-          }
-        );
-      }
+    // Todos los colores (el por defecto primero), descargados y decodificados;
+    // las calidades superiores siguen en segundo plano al terminar.
+    loadVehicleColors(vehicle, threshold, (loaded) => {
+      if (!cancelled) setSpriteLoaded(loaded);
+    }).then(() => {
       if (!cancelled) setSpritesDone(true);
-    })();
+    });
     return () => {
       cancelled = true;
     };
@@ -117,19 +93,6 @@ export function LoadingScreen({ vehicle, vehicles, scenes, onReady }: LoadingScr
   useEffect(() => {
     if (!isReady && spritesDone && staticDone) setIsReady(true);
   }, [spritesDone, staticDone, isReady]);
-
-  // Con el 100% alcanzado, las calidades que quedaron POR ENCIMA del umbral
-  // siguen bajando en segundo plano para TODOS los colores (0001..0036 de
-  // cada uno) — así el cambio de color dentro del visualizador tampoco
-  // espera por las calidades altas. La carga vive en sprite-cache (scope de
-  // módulo): sobrevive al desmontaje de esta pantalla cuando el usuario
-  // entra, y el dedup del caché evita repetir lo ya descargado.
-  useEffect(() => {
-    if (!isReady) return;
-    for (const v of vehicle.variants) {
-      loadSpriteSetsProgressively(spriteCacheKey(vehicle.slug, v.id), v.exteriorSprites);
-    }
-  }, [isReady, vehicle]);
 
   // El 100% queda reservado para el estado "listo": mientras falte CUALQUIER
   // asset (sprites de algún color, cards, íconos o backgrounds), el
@@ -191,7 +154,7 @@ export function LoadingScreen({ vehicle, vehicles, scenes, onReady }: LoadingScr
         {isReady && (
           <button
             type="button"
-            onClick={onReady}
+            onClick={() => onReady(threshold)}
             className="animate-pulse rounded-full border-2 border-[#111318] bg-transparent px-10 py-3 text-sm font-semibold uppercase tracking-[0.2em] text-[#111318] transition-transform active:scale-95"
           >
             Ingresar

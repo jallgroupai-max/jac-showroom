@@ -166,7 +166,7 @@ export function VisualizerControls({
       <button
         type="button"
         onClick={onChangeVehicle}
-        className="order-2 flex w-full items-center justify-center gap-2 rounded-full border border-black/10 px-4 py-2.5 text-sm font-semibold text-[#12141A] transition-colors hover:bg-[#F4F6F9] lg:order-1 lg:w-auto"
+        className="order-2 flex w-full items-center justify-center gap-2 rounded-full bg-[#4F759E] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2F4E6E] lg:order-1 lg:w-auto"
       >
         <span aria-hidden>⇄</span> Cambiar vehículo
       </button>

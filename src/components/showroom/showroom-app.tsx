@@ -2,13 +2,14 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { MarkerAnchor, Scene, ViewMode } from "@/lib/types";
+import type { MarkerAnchor, Quality, Scene, ViewMode } from "@/lib/types";
 import { isVehicleAvailable } from "@/lib/mock-data";
 import { hydrateCatalog, type CatalogDTO } from "@/lib/catalog-dto";
-import { spriteCacheKey } from "@/lib/sprite-cache";
+import { areVehicleColorsCached, loadVehicleColors, spriteCacheKey } from "@/lib/sprite-cache";
 import { useFullscreen } from "@/hooks/use-fullscreen";
 import { cn } from "@/lib/utils";
 import { LoadingScreen } from "./loading-screen";
+import { VehicleLoadingOverlay } from "./vehicle-loading-overlay";
 import { Header } from "./header";
 import { SpriteViewer } from "./sprite-viewer";
 import { CatalogPanel, EnterVehicleIcon } from "./catalog-panel";
@@ -73,6 +74,11 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
     getVehicleBySlug(initialVehicleSlug ?? "") ?? getVehicleBySlug(cat.defaultSlug)!;
 
   const [phase, setPhase] = useState<"loading" | "app">("loading");
+  // Calidad con la que el Loading precargó los colores (según la conexión) —
+  // la misma se exige al cambiar de vehículo.
+  const [readyQuality, setReadyQuality] = useState<Quality>("low");
+  // Progreso de la precarga de TODOS los colores del vehículo activo.
+  const [prep, setPrep] = useState({ slug: "", loaded: 0, total: 0, done: false });
   // subPhase explícito: null hasta que el usuario interactúa (cambia de
   // vehículo, abre el catálogo, etc.) — mientras sea null, la vista
   // efectiva se deriva de isDesktop (ver más abajo). Una vez que el
@@ -175,6 +181,26 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
         .sort((a, b) => a.order - b.order),
     [cat.vehicles, activeCategorySlug],
   );
+
+  // Al entrar a un vehículo (o cambiar de color antes de que terminen) se
+  // descargan y decodifican TODOS sus colores detrás de una pantalla de
+  // carga; con todo listo el cambio de color es instantáneo.
+  const colorsReady =
+    (prep.slug === vehicle.slug && prep.done) || areVehicleColorsCached(vehicle, readyQuality);
+  useEffect(() => {
+    if (phase !== "app" || areVehicleColorsCached(vehicle, readyQuality)) return;
+    let cancelled = false;
+    const slug = vehicle.slug;
+    loadVehicleColors(vehicle, readyQuality, (loaded, total) => {
+      if (!cancelled) setPrep({ slug, loaded, total, done: false });
+    }).then(() => {
+      if (!cancelled) setPrep((p) => ({ ...p, slug, done: true }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, vehicle, readyQuality]);
+  const prepProgress = prep.slug === vehicle.slug && prep.total > 0 ? prep.loaded / prep.total : 0;
 
   // Interior disponible = sprites 360° o foto única. Si el vehículo activo
   // no lo tiene, la vista EFECTIVA cae a exterior aunque el estado siga en
@@ -289,7 +315,10 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
         vehicle={startVehicle}
         vehicles={cat.vehicles}
         scenes={[...cat.scenes, ...cat.customScenes]}
-        onReady={() => setPhase("app")}
+        onReady={(quality) => {
+          setReadyQuality(quality);
+          setPhase("app");
+        }}
       />
     );
   }
@@ -406,6 +435,12 @@ export function ShowroomApp({ initialVehicleSlug, catalog }: ShowroomAppProps) {
             </button>
           )}
         </motion.div>
+
+        <AnimatePresence>
+          {!colorsReady && effectiveViewMode === "exterior" && (
+            <VehicleLoadingOverlay key="vehicle-loading" vehicle={vehicle} progress={prepProgress} quality={readyQuality} />
+          )}
+        </AnimatePresence>
 
         {/* Hint de "arrastra para rotar": mano deslizándose sobre la barra,
             centrada sobre el vehículo. Visible en TODOS los tamaños (el
