@@ -13,6 +13,7 @@ const TABS = [
   { label: "Íconos", href: "/admin/iconos" },
   { label: "Escenarios", href: "/admin/escenarios" },
   { label: "Leads", href: "/admin/leads" },
+  { label: "API keys", href: "/admin/api-keys" },
   { label: "Nuevo vehículo", href: "/admin/vehiculos/nuevo" },
 ] as const;
 

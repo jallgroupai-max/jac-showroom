@@ -114,3 +114,16 @@ export type InteriorStartViewInput = z.infer<typeof interiorStartViewSchema>;
 // IMAGE_TOP). IMAGE_SIDE solo aplica en desktop; en mobile siempre va la
 // imagen arriba.
 export const poiCardLayoutSchema = z.enum(["IMAGE_TOP", "IMAGE_SIDE"]).optional();
+
+// Llaves de API (integraciones). Espejo del enum ApiKeyScope de Prisma — este
+// módulo también lo carga el cliente, que no puede importar @prisma/client.
+export const API_KEY_SCOPES = ["VEHICLES_IMPORT", "CATALOG_READ"] as const;
+
+export const createApiKeySchema = z.object({
+  name: z.string().trim().min(1, "El nombre es obligatorio").max(80),
+  scopes: z.array(z.enum(API_KEY_SCOPES)).min(1, "Elige al menos un permiso"),
+  // ISO 8601 (el cliente convierte el día elegido a fin de día local). null = no expira.
+  expiresAt: z.iso.datetime("Fecha de expiración inválida").nullable(),
+});
+
+export type CreateApiKeyInput = z.infer<typeof createApiKeySchema>;

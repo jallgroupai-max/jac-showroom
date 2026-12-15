@@ -33,6 +33,8 @@ export type VehicleImportResult =
       /** Slug original del paquete cuando hubo que sufijarlo (-2, -3…). */
       requestedSlug: string | null;
       colorsQueued: number;
+      /** Un job de procesamiento 360° por color con galería (para consultar su estado). */
+      jobs: { id: string; color: string }[];
       /** Escenarios del paquete que no existen en este entorno. */
       skippedScenarios: string[];
       warnings: string[];

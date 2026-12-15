@@ -12,6 +12,8 @@ export function writeAudit(
     entityType: string;
     entityId: string;
     detail?: Prisma.InputJsonValue;
+    /** Acción hecha por la API con una llave (userId = creador de la llave). Ausente = desde el panel. */
+    apiKeyId?: string;
   },
 ) {
   return tx.auditLog.create({ data: entry });

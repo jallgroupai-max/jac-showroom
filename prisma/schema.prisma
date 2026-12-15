@@ -28,6 +28,7 @@ model AdminUser {
   updatedAt    DateTime   @updatedAt
   auditLogs    AuditLog[]
   uploadJobs   UploadJob[]
+  apiKeys      ApiKey[]
 }
 
 // Con permisos planos y varias personas operando, la bitácora es lo único que
@@ -40,10 +41,44 @@ model AuditLog {
   entityType String // "Vehicle" | "Scenario" | ...
   entityId   String
   detail     Json?
+  // Acción hecha por la API con una llave: userId = creador de la llave (quien
+  // responde por ella) y apiKeyId = la llave. Null = acción desde el panel.
+  apiKey     ApiKey?   @relation(fields: [apiKeyId], references: [id], onDelete: Restrict)
+  apiKeyId   String?
   createdAt  DateTime  @default(now())
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  @@index([apiKeyId])
+}
+
+// Permisos de una llave de API. Lista cerrada a propósito: un scope nuevo es
+// ALTER TYPE ADD VALUE (no reordenar).
+//   VEHICLES_IMPORT → importar paquetes y consultar el estado de sus jobs.
+//   CATALOG_READ    → leer catálogos (categorías, íconos, escenarios).
+enum ApiKeyScope {
+  VEHICLES_IMPORT
+  CATALOG_READ
+}
+
+// Llaves para integraciones (p. ej. un agente de IA que importa vehículos).
+// El secreto NUNCA se guarda: solo SHA-256 del token completo (alta entropía,
+// no hace falta un KDF lento). Se muestra una sola vez al crearla.
+// Token: `jsk_<keyPrefix>_<secreto>`; keyPrefix es lo que la UI muestra.
+// Revocar = revokedAt (borrado lógico): la bitácora sigue apuntando a ella.
+model ApiKey {
+  id          String        @id @default(cuid())
+  name        String
+  keyPrefix   String // 8 hex aleatorios, independientes del secreto
+  tokenHash   String        @unique // sha256(token completo), hex minúsculas
+  scopes      ApiKeyScope[]
+  createdBy   AdminUser     @relation(fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime      @default(now())
+  lastUsedAt  DateTime?
+  expiresAt   DateTime? // null = no expira
+  revokedAt   DateTime?
+  auditLogs   AuditLog[]
 }
 
 // ————————————————————————————————————————————————————————————————

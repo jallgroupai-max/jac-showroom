@@ -89,11 +89,16 @@ async function pickSlug(base: string): Promise<string> {
 }
 
 /** `zipPath` = zip ya ensamblado en disco local (ver chunked-upload.ts). */
-export async function importVehiclePackage(user: AdminUser, zipPath: string): Promise<VehicleImportResult> {
+export async function importVehiclePackage(
+  user: AdminUser,
+  zipPath: string,
+  /** apiKeyId: la importación la hace la API con esa llave (queda en la bitácora). */
+  options: { apiKeyId?: string } = {},
+): Promise<VehicleImportResult> {
   const written: string[] = []; // URLs públicas escritas — se borran si algo falla antes del commit
   let committed = false;
   try {
-    return await run(user, zipPath, written, () => {
+    return await run(user, zipPath, written, options, () => {
       committed = true;
     });
   } catch (error) {
@@ -105,7 +110,13 @@ export async function importVehiclePackage(user: AdminUser, zipPath: string): Pr
   }
 }
 
-async function run(user: AdminUser, zipPath: string, written: string[], markCommitted: () => void): Promise<VehicleImportResult> {
+async function run(
+  user: AdminUser,
+  zipPath: string,
+  written: string[],
+  options: { apiKeyId?: string },
+  markCommitted: () => void,
+): Promise<VehicleImportResult> {
   // — 1) Zip + manifiesto -------------------------------------------------
   let directory: unzipper.CentralDirectory;
   try {
@@ -334,6 +345,7 @@ async function run(user: AdminUser, zipPath: string, written: string[], markComm
         action: "import-vehicle",
         entityType: "Vehicle",
         entityId: created.id,
+        apiKeyId: options.apiKeyId,
         detail: {
           slug,
           requestedSlug: m.vehicle.slug,
@@ -376,6 +388,7 @@ async function run(user: AdminUser, zipPath: string, written: string[], markComm
     slug,
     requestedSlug: slug === m.vehicle.slug ? null : m.vehicle.slug,
     colorsQueued: queued,
+    jobs,
     skippedScenarios,
     warnings,
   };

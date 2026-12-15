@@ -158,6 +158,19 @@ export function deleteHotspotIcon(iconId: string): Promise<ActionResult> {
 }
 
 // ————————————————————————————————————————————————————————————————
+// Llaves de API
+// ————————————————————————————————————————————————————————————————
+
+/** `token` viene SOLO en esta respuesta: el servidor no lo guarda. */
+export function createApiKey(input: unknown): Promise<ActionResult & { token?: string }> {
+  return post("/api/admin/api-keys/create", input);
+}
+
+export function revokeApiKey(apiKeyId: string): Promise<ActionResult> {
+  return post("/api/admin/api-keys/revoke", { apiKeyId });
+}
+
+// ————————————————————————————————————————————————————————————————
 // Leads
 // ————————————————————————————————————————————————————————————————
 
