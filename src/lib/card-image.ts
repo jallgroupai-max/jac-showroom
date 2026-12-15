@@ -11,7 +11,18 @@ export const CARD_IMAGE_SCALE = { min: 0.5, max: 2, step: 0.05, default: 1 } as 
 export const CARD_IMAGE_CLASS =
   "pointer-events-none absolute bottom-1 right-0 h-32 w-auto max-w-none translate-x-[45%] object-contain sm:h-36";
 
-/** Crece desde la base de la imagen: hacia arriba y a los lados. */
-export function cardImageStyle(scale: number): CSSProperties {
-  return { scale, transformOrigin: "50% 100%" };
+/** Desplazamiento máximo (espejo del CHECK de la DB), en fracción del tamaño
+ * de la imagen. */
+export const CARD_IMAGE_OFFSET_MAX = 1;
+
+/** Escala desde la base de la imagen (hacia arriba y a los lados) y desplaza
+ * `x`/`y` veces su tamaño. `transform` compone DESPUÉS de `scale`, así el
+ * desplazamiento queda en fracción del tamaño YA escalado — lo mismo que mide
+ * el arrastre del admin con getBoundingClientRect. */
+export function cardImageStyle(scale: number, x = 0, y = 0): CSSProperties {
+  return {
+    scale,
+    transformOrigin: "50% 100%",
+    transform: x || y ? `translate(${x * 100}%, ${y * 100}%)` : undefined,
+  };
 }

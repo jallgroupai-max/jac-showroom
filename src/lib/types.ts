@@ -148,6 +148,9 @@ export interface Vehicle {
   cardImageUrl?: string;
   /** Escala de esa foto en la card (1 = base, 0.5–2). Ausente = 1. */
   cardImageScale?: number;
+  /** Desplazamiento de esa foto en la card, fracción de su tamaño (-1–1). Ausente = 0. */
+  cardImageOffsetX?: number;
+  cardImageOffsetY?: number;
   ownBackgroundUrl: string; // background "propio" del vehículo (escena "own")
   variants: VehicleVariant[];
   interior: InteriorSprites;

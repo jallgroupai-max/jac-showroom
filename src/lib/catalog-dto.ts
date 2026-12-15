@@ -38,6 +38,8 @@ export interface VehicleDTO {
   featureIcons: string[];
   cardImageUrl?: string;
   cardImageScale: number;
+  cardImageOffsetX: number;
+  cardImageOffsetY: number;
   ownBackgroundUrl: string;
   variants: VariantDTO[];
   interiorImageUrl?: string;
@@ -97,6 +99,8 @@ export function hydrateVehicle(dto: VehicleDTO): Vehicle {
     featureIcons: dto.featureIcons,
     cardImageUrl: dto.cardImageUrl,
     cardImageScale: dto.cardImageScale,
+    cardImageOffsetX: dto.cardImageOffsetX,
+    cardImageOffsetY: dto.cardImageOffsetY,
     ownBackgroundUrl: dto.ownBackgroundUrl,
     variants,
     interior: {
@@ -163,6 +167,8 @@ export function mockCatalogDTO(): CatalogDTO {
       featureIcons: v.featureIcons,
       cardImageUrl: v.cardImageUrl,
       cardImageScale: v.cardImageScale ?? 1,
+      cardImageOffsetX: v.cardImageOffsetX ?? 0,
+      cardImageOffsetY: v.cardImageOffsetY ?? 0,
       ownBackgroundUrl: v.ownBackgroundUrl,
       variants: v.variants.map((variant) => ({
         id: variant.id,

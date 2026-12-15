@@ -211,6 +211,8 @@ async function Step1FormLoader({
         categoryId: vehicle.categoryId,
         iconIds: vehicle.featureIcons.map((f) => f.hotspotIconId),
         cardImageScale: vehicle.cardImageScale,
+        cardImageOffsetX: vehicle.cardImageOffsetX,
+        cardImageOffsetY: vehicle.cardImageOffsetY,
       }}
     />
   );

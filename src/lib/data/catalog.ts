@@ -152,6 +152,8 @@ function toVehicleDTO(v: VehicleRow): VehicleDTO {
     ),
     cardImageUrl: v.cardImageUrl ?? undefined,
     cardImageScale: v.cardImageScale,
+    cardImageOffsetX: v.cardImageOffsetX,
+    cardImageOffsetY: v.cardImageOffsetY,
     ownBackgroundUrl: v.ownBackgroundUrl ?? FALLBACK_OWN_BACKGROUND,
     variants,
     interiorImageUrl: v.interiorPanoramaUrl ?? undefined,

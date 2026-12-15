@@ -163,6 +163,9 @@ export const manifestSchema = z
     interiorStartZoom: z.number().int().min(0).max(100).nullable().default(null),
     /** Escala de la foto en la card (1 = base). Ausente en paquetes anteriores = 1. */
     cardImageScale: z.number().min(0.5).max(2).default(1),
+    /** Desplazamiento de la foto en la card. Ausente en paquetes anteriores = 0. */
+    cardImageOffsetX: z.number().min(-1).max(1).default(0),
+    cardImageOffsetY: z.number().min(-1).max(1).default(0),
     images: z.object({ card: imagePath.nullable(), ownBackground: imagePath.nullable() }),
     viewerPositions: z
       .array(

@@ -286,7 +286,7 @@ function CategoryCarousel({
                       alt={v.commercialName}
                       draggable={false}
                       className={CARD_IMAGE_CLASS}
-                      style={cardImageStyle(v.cardImageScale ?? 1)}
+                      style={cardImageStyle(v.cardImageScale ?? 1, v.cardImageOffsetX ?? 0, v.cardImageOffsetY ?? 0)}
                     />
                     {/* Tipos del vehículo (eléctrico/gasolina/gasoil/4x4,
                         combinables) flotando en la esquina inferior

@@ -259,6 +259,8 @@ async function run(user: AdminUser, zipPath: string, written: string[], markComm
           order: (last._max.order ?? -1) + 1,
           cardImageUrl,
           cardImageScale: m.cardImageScale,
+          cardImageOffsetX: m.cardImageOffsetX,
+          cardImageOffsetY: m.cardImageOffsetY,
           ownBackgroundUrl,
           interiorPanoramaUrl: panorama?.desktopUrl ?? null,
           interiorPanoramaMobileUrl: panorama?.mobileUrl ?? null,

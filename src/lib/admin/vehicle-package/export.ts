@@ -170,6 +170,8 @@ export async function prepareVehicleExport(vehicleId: string): Promise<PreparedE
     interiorStartY: v.interiorStartY,
     interiorStartZoom: v.interiorStartZoom,
     cardImageScale: v.cardImageScale,
+    cardImageOffsetX: v.cardImageOffsetX,
+    cardImageOffsetY: v.cardImageOffsetY,
     images: { card: ok(cardRef, "imagen de la card"), ownBackground: ok(backgroundRef, "fondo propio") },
     viewerPositions: v.viewerPositions.map((p) => ({
       preset: p.preset,

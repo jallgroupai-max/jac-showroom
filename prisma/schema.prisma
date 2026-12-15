@@ -130,6 +130,10 @@ model Vehicle {
   cardImageUrl   String?
   // Escala de la foto en la card del catálogo (1 = tamaño base). CHECK 0.5–2.
   cardImageScale Float         @default(1)
+  // Desplazamiento de la foto en la card, en fracción del tamaño de la imagen
+  // (0 = posición base). CHECK -1–1.
+  cardImageOffsetX Float       @default(0)
+  cardImageOffsetY Float       @default(0)
   // Fondo "propio" del vehículo — default del selector de Escena (TRD §4.5).
   ownBackgroundUrl String?
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { vehicleBasicsSchema, type VehicleBasicsInput } from "@/lib/admin/schemas";
 import { slugify } from "@/lib/admin/slug";
 import { createVehicle, updateVehicleBasics, saveVehicleCardImage, removeVehicleCardImage } from "@/lib/admin/api";
-import { CARD_IMAGE_CLASS, CARD_IMAGE_SCALE, cardImageStyle } from "@/lib/card-image";
+import { CARD_IMAGE_CLASS, CARD_IMAGE_OFFSET_MAX, CARD_IMAGE_SCALE, cardImageStyle } from "@/lib/card-image";
 import { CategoryIcon, HotspotIconImage } from "./catalog-icon";
 
 type CategoryOption = {
@@ -71,6 +71,8 @@ export function Step1Form({
       typeTag: defaults?.typeTag ?? "",
       iconIds: defaults?.iconIds ?? [],
       cardImageScale: defaults?.cardImageScale ?? CARD_IMAGE_SCALE.default,
+      cardImageOffsetX: defaults?.cardImageOffsetX ?? 0,
+      cardImageOffsetY: defaults?.cardImageOffsetY ?? 0,
     },
   });
 
@@ -80,6 +82,39 @@ export function Step1Form({
   const iconIds = useWatch({ control, name: "iconIds" });
   const trimLabel = useWatch({ control, name: "trimLabel" });
   const cardImageScale = useWatch({ control, name: "cardImageScale" });
+  const cardImageOffsetX = useWatch({ control, name: "cardImageOffsetX" });
+  const cardImageOffsetY = useWatch({ control, name: "cardImageOffsetY" });
+
+  // Arrastre de la foto dentro de la vista previa de la card. El
+  // desplazamiento se guarda en fracción del tamaño RENDERIZADO de la imagen
+  // (ver cardImageStyle), así se ve igual en la card real de cualquier ancho.
+  const cardImgRef = useRef<HTMLImageElement>(null);
+  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number; w: number; h: number } | null>(null);
+  function clampOffset(n: number) {
+    return Math.round(Math.max(-CARD_IMAGE_OFFSET_MAX, Math.min(CARD_IMAGE_OFFSET_MAX, n)) * 1000) / 1000;
+  }
+  function startCardDrag(e: React.PointerEvent<HTMLDivElement>) {
+    const rect = cardImgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      ox: cardImageOffsetX ?? 0,
+      oy: cardImageOffsetY ?? 0,
+      w: rect.width,
+      h: rect.height,
+    };
+  }
+  function moveCardDrag(e: React.PointerEvent<HTMLDivElement>) {
+    const d = dragRef.current;
+    if (!d) return;
+    setValue("cardImageOffsetX", clampOffset(d.ox + (e.clientX - d.x) / d.w), { shouldDirty: true });
+    setValue("cardImageOffsetY", clampOffset(d.oy + (e.clientY - d.y) / d.h), { shouldDirty: true });
+  }
+  function endCardDrag() {
+    dragRef.current = null;
+  }
   const activeCategory = categories.find((c) => c.id === categoryId);
 
   function toggleIcon(id: string) {
@@ -283,19 +318,28 @@ export function Step1Form({
             {/* Réplica de la card del catálogo: mismas clases y escala que
                 catalog-panel.tsx, así lo que se ve aquí es lo que se publica. */}
             <div
-              aria-hidden
-              className="relative h-[180px] w-[300px] overflow-hidden rounded-2xl bg-[#FBFBFB] p-4"
+              aria-label="Arrastra para mover el vehículo dentro de la tarjeta"
+              onPointerDown={startCardDrag}
+              onPointerMove={moveCardDrag}
+              onPointerUp={endCardDrag}
+              onPointerCancel={endCardDrag}
+              className="relative h-[180px] w-[300px] cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-[#FBFBFB] p-4 active:cursor-grabbing"
             >
               <p className="text-base font-bold leading-tight text-[#12141A]">
                 {getValues("commercialName") || "Vehículo"}
               </p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
+                ref={cardImgRef}
                 src={cardImageUrl}
                 alt=""
                 draggable={false}
                 className={CARD_IMAGE_CLASS}
-                style={cardImageStyle(cardImageScale ?? CARD_IMAGE_SCALE.default)}
+                style={cardImageStyle(
+                  cardImageScale ?? CARD_IMAGE_SCALE.default,
+                  cardImageOffsetX ?? 0,
+                  cardImageOffsetY ?? 0,
+                )}
               />
             </div>
             <div className="flex w-[300px] items-center gap-3">
@@ -313,14 +357,18 @@ export function Step1Form({
               </span>
               <button
                 type="button"
-                onClick={() => setValue("cardImageScale", CARD_IMAGE_SCALE.default, { shouldDirty: true })}
+                onClick={() => {
+                  setValue("cardImageScale", CARD_IMAGE_SCALE.default, { shouldDirty: true });
+                  setValue("cardImageOffsetX", 0, { shouldDirty: true });
+                  setValue("cardImageOffsetY", 0, { shouldDirty: true });
+                }}
                 className="cursor-pointer text-[12.5px] font-semibold underline underline-offset-2 hover:text-[var(--adm-hover)]"
               >
                 Restablecer
               </button>
             </div>
             <span className="text-xs text-[var(--adm-fainter)]">
-              Crece desde la base de la imagen. Se guarda con «Guardar cambios».
+              Arrastra el vehículo para moverlo; el deslizador cambia su tamaño. Se guarda con «Guardar cambios».
             </span>
             {errors.cardImageScale ? (
               <span className={errorClass}>{errors.cardImageScale.message}</span>

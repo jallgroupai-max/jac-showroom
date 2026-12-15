@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CARD_IMAGE_SCALE } from "@/lib/card-image";
+import { CARD_IMAGE_OFFSET_MAX, CARD_IMAGE_SCALE } from "@/lib/card-image";
 import { VIEWER_LIMITS, VIEWER_PRESETS } from "@/lib/viewer-position";
 
 // Esquemas compartidos cliente (react-hook-form) / servidor (server actions).
@@ -27,6 +27,9 @@ export const vehicleBasicsSchema = z.object({
   iconIds: z.array(z.string()),
   // Escala de la foto en la card (1 = base). Sin .default() por la misma razón.
   cardImageScale: z.number().min(CARD_IMAGE_SCALE.min).max(CARD_IMAGE_SCALE.max),
+  // Desplazamiento de la foto (fracción del tamaño de la imagen).
+  cardImageOffsetX: z.number().min(-CARD_IMAGE_OFFSET_MAX).max(CARD_IMAGE_OFFSET_MAX),
+  cardImageOffsetY: z.number().min(-CARD_IMAGE_OFFSET_MAX).max(CARD_IMAGE_OFFSET_MAX),
 });
 
 export type VehicleBasicsInput = z.infer<typeof vehicleBasicsSchema>;
