@@ -42,6 +42,7 @@ export async function createVehicle(user: AdminUser, input: unknown): Promise<Ac
         technicalName: data.technicalName,
         trimLabel: data.trimLabel,
         typeTag: data.typeTag,
+        cardImageScale: data.cardImageScale,
         categoryId: data.categoryId,
         order: (last._max.order ?? -1) + 1,
         featureIcons: {
@@ -99,6 +100,7 @@ export async function updateVehicleBasics(
         technicalName: data.technicalName,
         trimLabel: data.trimLabel,
         typeTag: data.typeTag,
+        cardImageScale: data.cardImageScale,
         categoryId: data.categoryId,
         featureIcons: {
           create: data.iconIds.map((hotspotIconId, order) => ({ hotspotIconId, order })),

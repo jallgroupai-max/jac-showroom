@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { vehicleBasicsSchema, type VehicleBasicsInput } from "@/lib/admin/schemas";
 import { slugify } from "@/lib/admin/slug";
 import { createVehicle, updateVehicleBasics, saveVehicleCardImage, removeVehicleCardImage } from "@/lib/admin/api";
+import { CARD_IMAGE_CLASS, CARD_IMAGE_SCALE, cardImageStyle } from "@/lib/card-image";
 import { CategoryIcon, HotspotIconImage } from "./catalog-icon";
 
 type CategoryOption = {
@@ -69,6 +70,7 @@ export function Step1Form({
       categoryId: defaults?.categoryId ?? "",
       typeTag: defaults?.typeTag ?? "",
       iconIds: defaults?.iconIds ?? [],
+      cardImageScale: defaults?.cardImageScale ?? CARD_IMAGE_SCALE.default,
     },
   });
 
@@ -77,6 +79,7 @@ export function Step1Form({
   const categoryId = useWatch({ control, name: "categoryId" });
   const iconIds = useWatch({ control, name: "iconIds" });
   const trimLabel = useWatch({ control, name: "trimLabel" });
+  const cardImageScale = useWatch({ control, name: "cardImageScale" });
   const activeCategory = categories.find((c) => c.id === categoryId);
 
   function toggleIcon(id: string) {
@@ -274,6 +277,56 @@ export function Step1Form({
             Podrás cargar la foto de perfil después de crear el vehículo.
           </p>
         )}
+        {vehicleId && cardImageUrl ? (
+          <div className="flex flex-col gap-2">
+            <span className={labelClass}>Tamaño en la tarjeta</span>
+            {/* Réplica de la card del catálogo: mismas clases y escala que
+                catalog-panel.tsx, así lo que se ve aquí es lo que se publica. */}
+            <div
+              aria-hidden
+              className="relative h-[180px] w-[300px] overflow-hidden rounded-2xl bg-[#FBFBFB] p-4"
+            >
+              <p className="text-base font-bold leading-tight text-[#12141A]">
+                {getValues("commercialName") || "Vehículo"}
+              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={cardImageUrl}
+                alt=""
+                draggable={false}
+                className={CARD_IMAGE_CLASS}
+                style={cardImageStyle(cardImageScale ?? CARD_IMAGE_SCALE.default)}
+              />
+            </div>
+            <div className="flex w-[300px] items-center gap-3">
+              <input
+                type="range"
+                min={CARD_IMAGE_SCALE.min}
+                max={CARD_IMAGE_SCALE.max}
+                step={CARD_IMAGE_SCALE.step}
+                aria-label="Tamaño del vehículo en la tarjeta"
+                className="h-1 flex-1 cursor-pointer accent-black"
+                {...register("cardImageScale", { valueAsNumber: true })}
+              />
+              <span className="w-12 text-right text-[13px] font-semibold tabular-nums">
+                {Math.round((cardImageScale ?? CARD_IMAGE_SCALE.default) * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setValue("cardImageScale", CARD_IMAGE_SCALE.default, { shouldDirty: true })}
+                className="cursor-pointer text-[12.5px] font-semibold underline underline-offset-2 hover:text-[var(--adm-hover)]"
+              >
+                Restablecer
+              </button>
+            </div>
+            <span className="text-xs text-[var(--adm-fainter)]">
+              Crece desde la base de la imagen. Se guarda con «Guardar cambios».
+            </span>
+            {errors.cardImageScale ? (
+              <span className={errorClass}>{errors.cardImageScale.message}</span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3.5">

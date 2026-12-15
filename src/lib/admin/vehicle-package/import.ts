@@ -258,6 +258,7 @@ async function run(user: AdminUser, zipPath: string, written: string[], markComm
           categoryId: (category as { id: string }).id,
           order: (last._max.order ?? -1) + 1,
           cardImageUrl,
+          cardImageScale: m.cardImageScale,
           ownBackgroundUrl,
           interiorPanoramaUrl: panorama?.desktopUrl ?? null,
           interiorPanoramaMobileUrl: panorama?.mobileUrl ?? null,

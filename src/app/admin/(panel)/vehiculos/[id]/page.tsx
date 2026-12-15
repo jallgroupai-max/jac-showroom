@@ -210,6 +210,7 @@ async function Step1FormLoader({
         slug: vehicle.slug,
         categoryId: vehicle.categoryId,
         iconIds: vehicle.featureIcons.map((f) => f.hotspotIconId),
+        cardImageScale: vehicle.cardImageScale,
       }}
     />
   );

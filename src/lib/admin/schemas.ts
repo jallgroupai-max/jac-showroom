@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CARD_IMAGE_SCALE } from "@/lib/card-image";
 import { VIEWER_LIMITS, VIEWER_PRESETS } from "@/lib/viewer-position";
 
 // Esquemas compartidos cliente (react-hook-form) / servidor (server actions).
@@ -24,6 +25,8 @@ export const vehicleBasicsSchema = z.object({
   // Sin .default(): react-hook-form + zodResolver exigen que el tipo de
   // entrada y el de salida coincidan; los defaults los pone defaultValues.
   iconIds: z.array(z.string()),
+  // Escala de la foto en la card (1 = base). Sin .default() por la misma razón.
+  cardImageScale: z.number().min(CARD_IMAGE_SCALE.min).max(CARD_IMAGE_SCALE.max),
 });
 
 export type VehicleBasicsInput = z.infer<typeof vehicleBasicsSchema>;

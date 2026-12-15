@@ -6,6 +6,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import type { Category, Vehicle } from "@/lib/types";
 import { iconAssetUrl } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import { CARD_IMAGE_CLASS, cardImageStyle } from "@/lib/card-image";
 
 /** "Ingresar al vehículo": flecha apuntando hacia una puerta de vehículo
  * (la puerta a la derecha, con ventanilla y manija; la flecha entra desde
@@ -284,7 +285,8 @@ function CategoryCarousel({
                       src={v.cardImageUrl ?? v.variants[0].thumbnailUrl}
                       alt={v.commercialName}
                       draggable={false}
-                      className="pointer-events-none absolute bottom-1 right-0 h-32 w-auto max-w-none translate-x-[45%] object-contain sm:h-36"
+                      className={CARD_IMAGE_CLASS}
+                      style={cardImageStyle(v.cardImageScale ?? 1)}
                     />
                     {/* Tipos del vehículo (eléctrico/gasolina/gasoil/4x4,
                         combinables) flotando en la esquina inferior

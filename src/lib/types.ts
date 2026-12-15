@@ -146,6 +146,8 @@ export interface Vehicle {
   /** Foto propia para la card del catálogo — si falta, se usa el thumbnail
    * de la primera variante. */
   cardImageUrl?: string;
+  /** Escala de esa foto en la card (1 = base, 0.5–2). Ausente = 1. */
+  cardImageScale?: number;
   ownBackgroundUrl: string; // background "propio" del vehículo (escena "own")
   variants: VehicleVariant[];
   interior: InteriorSprites;

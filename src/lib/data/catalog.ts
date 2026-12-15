@@ -151,6 +151,7 @@ function toVehicleDTO(v: VehicleRow): VehicleDTO {
       iconRef(f.hotspotIcon.assetName, f.hotspotIcon.svgPath, f.hotspotIcon.iconUrl),
     ),
     cardImageUrl: v.cardImageUrl ?? undefined,
+    cardImageScale: v.cardImageScale,
     ownBackgroundUrl: v.ownBackgroundUrl ?? FALLBACK_OWN_BACKGROUND,
     variants,
     interiorImageUrl: v.interiorPanoramaUrl ?? undefined,

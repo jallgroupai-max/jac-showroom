@@ -128,6 +128,8 @@ model Vehicle {
   warrantyLabel  String        @default("")
   // Nullable: si falta, la card usa el frame 25 del primer color (como hoy).
   cardImageUrl   String?
+  // Escala de la foto en la card del catálogo (1 = tamaño base). CHECK 0.5–2.
+  cardImageScale Float         @default(1)
   // Fondo "propio" del vehículo — default del selector de Escena (TRD §4.5).
   ownBackgroundUrl String?
 
