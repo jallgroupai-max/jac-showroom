@@ -84,103 +84,6 @@ interface SpriteViewerProps {
   loading?: ReactNode;
 }
 
-/** Línea de contacto de las ruedas de UN frame: y = a + b·u (fracciones del
- * alto y del ancho del frame), más la proporción alto/ancho del frame. */
-type FloorContact = { a: number; b: number; cMin: number; cMax: number; aspect: number };
-
-const floorCache = new Map<string, Promise<(FloorContact | null)[]>>();
-
-/** Mide la línea de contacto de un frame: en el tercio izquierdo y en el
- * derecho de la silueta opaca busca la fila más baja con píxeles opacos (la
- * rueda de cada lado) y traza la recta entre ambos puntos. En vista 3/4 las
- * ruedas delanteras y traseras apoyan a alturas distintas: un espejo
- * horizontal plano solo pegaría una de ellas. */
-function measureFrameContact(url: string): Promise<FloorContact | null> {
-  return new Promise((resolve) => {
-    const img = new window.Image();
-    img.onload = () => {
-      try {
-        const w = 300;
-        const h = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * w));
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return resolve(null);
-        ctx.drawImage(img, 0, 0, w, h);
-        const data = ctx.getImageData(0, 0, w, h).data;
-        // >= 250: llanta/carrocería (alfa 255). La sombra horneada bajo el carro
-        // nunca pasa de ~240 — con un umbral menor se tomaba la sombra como
-        // piso y el reflejo quedaba despegado de las ruedas.
-        const opaque = (x: number, y: number) => data[(y * w + x) * 4 + 3] >= 250;
-        let xMin = w;
-        let xMax = -1;
-        for (let y = 0; y < h; y++)
-          for (let x = 0; x < w; x++)
-            if (opaque(x, y)) {
-              if (x < xMin) xMin = x;
-              if (x > xMax) xMax = x;
-            }
-        if (xMax <= xMin) return resolve(null);
-        const zone = Math.max(2, Math.round((xMax - xMin) * 0.35));
-        const lowest = (x0: number, x1: number) => {
-          for (let y = h - 1; y >= 0; y--) {
-            let n = 0;
-            let sum = 0;
-            for (let x = x0; x <= x1; x++)
-              if (opaque(x, y)) {
-                n++;
-                sum += x;
-              }
-            if (n >= 2) return { u: sum / n / w, c: (y + 1) / h };
-          }
-          return null;
-        };
-        const left = lowest(xMin, xMin + zone);
-        const right = lowest(xMax - zone, xMax);
-        if (!left || !right) return resolve(null);
-        const du = right.u - left.u;
-        const b = Math.abs(du) > 0.02 ? (right.c - left.c) / du : 0;
-        const a = b === 0 ? Math.max(left.c, right.c) : left.c - b * left.u;
-        resolve({
-          a,
-          b,
-          cMin: Math.min(left.c, right.c),
-          cMax: Math.max(left.c, right.c),
-          aspect: img.naturalHeight / img.naturalWidth,
-        });
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-}
-
-/** Contactos de los 36 frames de un set (una vez por set y sesión). */
-function measureSetContacts(set: SpriteSet): Promise<(FloorContact | null)[]> {
-  const key = set.frameUrl(1);
-  let p = floorCache.get(key);
-  if (!p) {
-    p = (async () => {
-      const out: (FloorContact | null)[] = [];
-      for (let n = 1; n <= FRAME_COUNT; n++) out.push(await measureFrameContact(set.frameUrl(n)));
-      return out;
-    })();
-    floorCache.set(key, p);
-  }
-  return p;
-}
-
-/** Espejo del frame sobre su línea de contacto: (x, y) → (x, 2·c(x) − y).
- * Con origen arriba-izquierda: scaleY(-1), luego skewY (pendiente 2b en
- * unidades del frame) y translateY(2a). */
-function reflectionTransform(c: FloorContact): string {
-  const skew = Math.atan(2 * c.b * c.aspect);
-  return `translateY(${2 * c.a * 100}%) skewY(${skew}rad) scaleY(-1)`;
-}
-
 const ROTATE_STEP = 3; // frames por clic (~30°) en los botones manuales
 
 type FrameBox = { w: number; h: number; aspect: number };
@@ -347,23 +250,6 @@ export function SpriteViewer({
     return spriteSets.find((s) => s.quality === bestQuality) ?? null;
   }, [bestQuality, spriteSets]);
   const frameUrl = activeSet ? activeSet.frameUrl(frame) : null;
-
-  // Líneas de contacto de las ruedas de los 36 frames del set activo, para
-  // el reflejo del piso (ver measureSetContacts).
-  const [contacts, setContacts] = useState<{ key: string; list: (FloorContact | null)[] } | null>(null);
-  useEffect(() => {
-    if (!activeSet) return;
-    let cancelled = false;
-    const key = activeSet.frameUrl(1);
-    measureSetContacts(activeSet).then((list) => {
-      if (!cancelled) setContacts({ key, list });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeSet]);
-  const contact =
-    activeSet && contacts && contacts.key === activeSet.frameUrl(1) ? (contacts.list[frame - 1] ?? null) : null;
 
   const shownQuality = panoramaUrl ? null : (activeSet?.quality ?? null);
   useEffect(() => {
@@ -625,37 +511,6 @@ export function SpriteViewer({
               // fondo ni controles) y compone con lo demás por anidación: el
               // encuadre/boost mobile lo aplica el div padre (`layer.inner`) y
               // la máscara `sprite-edge-fade` escala junto con el sprite.
-              <>
-              {/* Reflejo en piso pulido: el MISMO frame invertido, en espejo
-                  sobre la línea de contacto de las ruedas (no el borde de la
-                  imagen: los frames traen margen transparente debajo). Va
-                  como hermano del sprite — dentro, la máscara de bordes del
-                  sprite lo recortaría. Se retira con el zoom de destacado. */}
-              {contact && !zoomActive && (
-                <div
-                  aria-hidden
-                  className={cn(
-                    "vehicle-reflection pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2",
-                    layer.sprite.className.replace("sprite-edge-fade", "")
-                  )}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- frame 360 servido directo */}
-                  <img
-                    src={activeSet.frameUrl(frame)}
-                    alt=""
-                    draggable={false}
-                    className="h-full w-auto max-w-full object-contain"
-                    style={{
-                      transformOrigin: "0 0",
-                      transform: reflectionTransform(contact),
-                      // En coordenadas del frame (antes del espejo): visible
-                      // desde la línea de contacto hacia arriba, desvanecido a
-                      // un 30% del alto; lo de debajo (sombra) se descarta.
-                      maskImage: `linear-gradient(to bottom, transparent ${(contact.cMin - 0.3) * 100}%, #000 ${contact.cMin * 100}%, #000 ${contact.cMax * 100}%, transparent ${(contact.cMax + 0.005) * 100}%)`,
-                    }}
-                  />
-                </div>
-              )}
               <motion.div
                 ref={spriteRef}
                 initial={false}
@@ -684,7 +539,6 @@ export function SpriteViewer({
                   />
                 ))}
               </motion.div>
-              </>
             )
           ) : (
             <div className="h-16 w-16 animate-pulse rounded-full bg-white/40" aria-hidden />

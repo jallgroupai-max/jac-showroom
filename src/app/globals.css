@@ -244,12 +244,3 @@
   -webkit-mask-composite: source-in, source-in;
   mask-composite: intersect, intersect;
 }
-
-/* Reflejo del vehículo en piso pulido (sprite-viewer.tsx): el espejo y el
-   fade vertical van inline en la imagen (dependen de la línea de contacto de
-   cada frame); acá la intensidad y el fundido de los laterales. */
-.vehicle-reflection {
-  opacity: 0.3;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
-}
